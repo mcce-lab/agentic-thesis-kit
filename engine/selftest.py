@@ -29,6 +29,11 @@ Checks:
     over a placed chapter is refused
 10. comments: a comment and a tracked insertion, made through Word on a copy,
     are listed with their heading and page, and reading changes nothing
+11. every chapter of the template can be placed, and the result passes the audit
+12. the reference check reads the placed test drafts through Word: each entry
+    with its bib key and the bib's text, each citation with its number, sentence,
+    group, bullet and table row; the citations are consistent, and reading
+    changes nothing
 """
 from __future__ import annotations
 
@@ -467,8 +472,50 @@ def t11_every_chapter(proj, visible):
     check("every chapter: the audit passes the copy", code == 0, violations(text))
 
 
+def t12_refcheck(proj, visible):
+    """The reference check's reading of a placed report (inventory.py); its link checks,
+    claims and report are covered by the unit tests (tests/test_refcheck.py)."""
+    import bib as bibmod
+    import inventory
+    import links
+    import refcheck
+    c = wl.make_test_copy(proj, "st_refcheck")
+    place_draft.place(proj, c, TESTS / "selftest_ch1.md", 1, visible)
+    place_draft.place(proj, c, TESTS / "selftest_ch3.md", 3, visible)
+    before = workspace.sha256(c)
+    inv = inventory.read(proj, c, visible)
+    check("refcheck: reading the report changes nothing", workspace.sha256(c) == before)
+    refs_ = inv["references"]
+    check("refcheck: two entries, in order of first citation, each with its bib key",
+          [(r["number"], r["key"]) for r in refs_] == [("[1]", KEY_A), ("[2]", KEY_B)],
+          str([(r["number"], r["key"]) for r in refs_]))
+    check("refcheck: each entry's text is the bib's, in the citation style",
+          all(links.norm(r["text"]) == links.norm(bibmod.format_entry(proj.bib()[r["key"]], proj.citation_style))
+              for r in refs_), " / ".join(r["text"][:80] for r in refs_))
+    cites = inv["citations"]
+    num = {r["bookmark"].lower(): r["number"] for r in refs_}
+    check("refcheck: six citations, each showing its entry's number",
+          len(cites) == 6 and all(x["shown"] == num.get(x["bookmark"].lower()) for x in cites),
+          str([(x["key"], x["shown"]) for x in cites]))
+    group = [x for x in cites if "wrong order" in x["sentence"]]
+    check("refcheck: a group's citations share their sentence, each naming the other",
+          len(group) == 3 and any(x["key"] == KEY_B and x["co_cited"] == [KEY_A] for x in group),
+          str([(x["key"], x["co_cited"], x["sentence"][:60]) for x in group]))
+    bullet = [x for x in cites if x["sentence"].startswith("A bullet item cites")]
+    row = [x for x in cites if x["kind"] == "table"]
+    check("refcheck: a bullet's citation has its item; a table's has its row with the column names",
+          len(bullet) == 1 and len(row) == 1 and "First row [1]" in row[0]["sentence"]
+          and row[0]["sentence"].startswith("Item: One"), str([x["sentence"] for x in bullet + row]))
+    check("refcheck: chapters and sections are named",
+          {x["chapter"] for x in cites} == {"Chapter 1", "Chapter 3"} and all(x["section"] for x in cites),
+          str(sorted({(x["chapter"], x["section"]) for x in cites})))
+    cons = refcheck.consistency(inv, [])
+    check("refcheck: the citations are consistent (cited, resolved, numbered, ascending)",
+          all(x["status"] == "ok" for x in cons), str([(x["check"], x["status"]) for x in cons]))
+
+
 TESTS_IN_ORDER = [t1_guards, t2_replace, t3_update, t4_pdf, t5_audit_clean, t6_audit_broken, t7_cite, t8_sort,
-                  t9_place, t10_comments, t11_every_chapter]
+                  t9_place, t10_comments, t11_every_chapter, t12_refcheck]
 
 
 def main() -> int:
