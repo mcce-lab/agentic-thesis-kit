@@ -42,3 +42,7 @@
 - Figure `drafts/figures/e1_results.svg` made by `code/figures/e1_results.py` (29 input file(s)).
 - Figure `drafts/figures/detector_design.svg` made by `code/figures/detector_design.py` (0 input file(s)).
 - Figure `drafts/figures/home_network_ids.svg` imported (diagram, drawn by the demo's fictional students).
+
+## 2026-12-14
+
+- Reference check of `report/thesis.docx` with Chapter 1 placed (`refcheck.py run`): 5 entries, 14 citations. Every link opens, every DOI is registered and every entry matches its record. The 14 claims were read against their sources and notes and are all supported (`refcheck.py merge`). Report: `log/checks/2026-12-14-references-thesis.md`. RESULT: PASS.

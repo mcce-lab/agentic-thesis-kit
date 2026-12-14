@@ -30,6 +30,7 @@ The kit's `experiments` and `figures` skills then ran a pilot experiment, **on s
 | `rules/supervisor.md` | six fictional supervisor rules, each with the skills it applies to, how it is checked and the record it came from; S3 was replaced by S6 |
 | `log/questions.md` | three questions for the supervisor: two answered (each with the rule it became), one open |
 | `log/progress/2026-W49.md` | the week's progress summary, every Done item with its evidence (made with `kit.py progress`) |
+| `log/checks/` | the reference check of a report with Chapter 1 placed (made with `refcheck.py`): `2026-12-14-references-thesis.md` lists every entry's link, landing page and record and every cited sentence with its verdict (5 entries, 14 claims, all supported; `RESULT: PASS`), and `verdicts.yaml` keeps the verdicts for the next check |
 | `log/CHANGELOG.md` | the log the engines wrote while the records were kept and the experiments run |
 | `code/make_synthetic.py` | makes the synthetic dataset, `data/synthetic-flows.csv` (not in the repository: run it to get the file) |
 | `code/detect.py` | the pilot's two detectors: a threshold on bytes out (the baseline) and the reconstruction error of a principal-component model |
@@ -52,6 +53,8 @@ On Windows with desktop Word and the kit installed (or loaded with `claude --plu
 5. Ask for Chapter 1 to be placed: `/thesis:report place drafts/ch1_introduction.md as Chapter 1`. Or have the kit write its own Chapter 1 from the notes first, with `/thesis:write`.
 
 The placed chapter passes the audit and the link check (`word.py check`).
+
+6. Check the report's references and citations: `/thesis:audit report`. It opens every entry's link and record, and lists every cited sentence. The verdicts copied with `log/` carry over, since the sentences are the same, so it ends with `RESULT: PASS`, as `log/checks/2026-12-14-references-thesis.md` here does.
 
 To try the topic step instead: make a workspace with `/thesis:start` and the entry point "I have nothing yet", then run `/thesis:ideate` with the interest "IoT security", and `/thesis:proposal` once a candidate is chosen. Compare what it makes with `ideas/` and `drafts/proposal.md` here. Searches change as papers are published and cited, so the candidates will differ.
 

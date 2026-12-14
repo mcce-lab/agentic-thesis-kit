@@ -1,0 +1,90 @@
+# Verdicts of the reference check (engine/refcheck.py, decision D61).
+#
+# claims: one per cited sentence and source, under its fingerprint (the bib key and a
+#   hash of the sentence without its citation numbers). A verdict carries over to
+#   later checks while the sentence and the source stay the same.
+#     verdict:  supported | partly | not supported | not checkable
+#     where:    where the source says it: page, section, table or figure
+#     evidence: what the source says, in a short paraphrase (quote only a few words)
+#     note:     what is wrong, or what to change (for partly, not supported or a note)
+#     severity: fix | minor | info (info: worth knowing, nothing to change)
+#     sentence: the sentence, for reading this file
+# links: one per entry a person checked in a browser (a robot check or a refusal):
+#     status: ok | warn | fail;  how: who checked it, how and when;  detail: what they saw
+#
+# The kit reads this file and never changes a verdict; `refcheck.py merge FILE` adds new ones.
+
+claims:
+  antonakakis2017mirai#881db4c299:
+    verdict: supported
+    where: Abstract, p. 1093 (p. 2 of the PDF)
+    evidence: the botnet, mostly embedded and IoT devices, hit several high-profile targets with massive DDoS attacks in late 2016
+    checked: '2026-12-14'
+  antonakakis2017mirai#0d8b1a5073:
+    verdict: supported
+    where: Section 1, p. 1093 (p. 2 of the PDF)
+    evidence: the first attack on Krebs went past 600 Gbps, among the largest on record, with traffic from hundreds of thousands of weak IoT hosts
+    note: '"at the time" is the draft''s own framing of "on record"; it does not change the claim'
+    severity: info
+    checked: '2026-12-14'
+  antonakakis2017mirai#fadf69fb1e:
+    verdict: supported
+    where: Section 4.2, p. 1098 (p. 7 of the PDF)
+    evidence: hosts were first taken over by a simple dictionary attack; the botnet held 200,000 to 300,000 infections in September 2016 and peaked at 600,000 at the end of November 2016
+    checked: '2026-12-14'
+  meidan2018nbaiot#4ceb43cc44:
+    verdict: supported
+    where: Abstract, p. 1
+    evidence: the method extracts behaviour snapshots of the network and uses deep autoencoders to detect anomalous traffic from compromised devices
+    checked: '2026-12-14'
+  meidan2018nbaiot#189793990e:
+    verdict: supported
+    where: Abstract, p. 1; Section 4, p. 6
+    evidence: nine commercial IoT devices infected in the lab with Mirai and BASHLITE; every attack from every compromised device detected (TPR of 100%), mean FPR 0.007 and 174 ms mean detection time
+    checked: '2026-12-14'
+  mirsky2018kitsune#f288d6ba2e:
+    verdict: supported
+    where: Abstract, p. 1; Section I, p. 2
+    evidence: Kitsune is an online, unsupervised NIDS that learns to detect attacks on the local network without supervision
+    checked: '2026-12-14'
+  mirsky2018kitsune#4c0edc30a0:
+    verdict: supported
+    where: Section V-E, pp. 12-13; Section I, p. 2
+    evidence: on a single core of the Raspberry Pi, about 1,000 packets per second with one autoencoder and about 5,400 with 35; the authors say it can run on a simple router
+    checked: '2026-12-14'
+  meidan2018nbaiot#5e2c66df7b:
+    verdict: supported
+    where: Abstract, p. 1
+    evidence: N-BaIoT's traffic comes from real IoT devices infected in a lab with two real botnets (the CICIoT2023 part of the sentence is cited to [5])
+    checked: '2026-12-14'
+  garcia2020iot23#5e2c66df7b:
+    verdict: supported
+    where: the dataset's record description (note I1, I3)
+    evidence: IoT-23 holds traffic from real, labelled malware infections run on IoT devices, with benign captures (the CICIoT2023 part of the sentence is cited to [5])
+    checked: '2026-12-14'
+  neto2023ciciot2023#5e2c66df7b:
+    verdict: supported
+    where: Abstract; Section 3.2
+    evidence: 33 attacks in seven categories run in a topology of 105 IoT devices, each launched by malicious IoT devices against other IoT devices
+    checked: '2026-12-14'
+  meidan2018nbaiot#189cb03976:
+    verdict: supported
+    where: Abstract, p. 1
+    evidence: the 2018 paper's lab setup infects nine commercial IoT devices with the Mirai and BASHLITE botnets
+    checked: '2026-12-14'
+  garcia2020iot23#c82d8b355a:
+    verdict: supported
+    where: the dataset's record description (note I1, I2, I3)
+    evidence: first published in January 2020, with 20 malware captures run on IoT devices and 3 benign captures, from real infections
+    checked: '2026-12-14'
+  neto2023ciciot2023#1277fb4380:
+    verdict: supported
+    where: Abstract; Section 3.2
+    evidence: the 2023 dataset uses 105 devices, 67 of them directly involved in the attacks, and 33 attacks in seven categories
+    checked: '2026-12-14'
+  mirsky2018kitsune#d493fdc8ae:
+    verdict: supported
+    where: Abstract, p. 1
+    evidence: Kitsune's core algorithm, KitNET, is an ensemble of small autoencoders; the rest of the sentence describes the thesis's own approach
+    checked: '2026-12-14'
+links: {}
