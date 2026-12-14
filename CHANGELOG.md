@@ -4,9 +4,30 @@ All notable changes to this project are listed here, newest first. The format fo
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-14
+
+### Added
+
+- The reference check (2026-12-14, D58–D62): `engine/refcheck.py`, with `engine/inventory.py` and `engine/links.py`, and the `audit` skill's new check 6, "The report's references and citations". It reads the report (or a snapshot) through Word, read-only, and checks every entry of its reference list: the entry's text against the bib's, its locator and access date, its link (it opens and lands on the entry's page), its DOI (registered at doi.org), its record (as `lit.py verify` compares it), its arXiv version and licence, its GitHub repository and pinned commit, and whether its source has text. It checks the citations against each other (every entry cited, every citation resolved and showing its entry's number, the order of first citation, ascending groups, no source listed twice). It lists every cited sentence with the numbers and quoted phrases found in its source, with their pages, for a verdict (supported, partly, not supported, not checkable) that is kept in `log/checks/verdicts.yaml` and carries over while the sentence stays the same. Its report, `log/checks/<date>-references-<name>.md`, lists every reference and citation, the correct ones too, and ends with a `RESULT:` line. `refcheck.py report` writes it again without Word or the network, `find` shows where a phrase is in a source, and `merge` adds verdicts written by subagents. A site that refuses automated readers or shows a robot check is marked *BY HAND* for a person to open; the check never works around it.
+- `scholar.py` (2026-12-14): `Client.doi_handle()` asks doi.org's handle service where a DOI points, without opening the publisher's page, and `Client.page()` opens a page politely and returns its status, final address, title, text (a PDF's too, page by page), licence link and whether it is a robot check; both are cached like the other services.
+- `lit.py` (2026-12-14): `Lit.check_entry()` gives one entry's record and findings, as `verify` reports them, for the reference check to reuse.
+- The demo thesis's reference check (2026-12-14): `examples/demo-thesis/log/checks/` holds the report of the check of a report with Chapter 1 placed (5 entries, 14 claims read against their sources, all supported) and its verdicts, which carry over when the demo is tried; the demo's README adds the step.
+- `log/checks/` (2026-12-14): `kit.py init` makes it, `kit.py update` adds it to an older workspace, and the brief lists it. `kit.py status` shows the last reference check's result and notes when the report changed since.
+- Unit tests for the reference check (`engine/tests/test_refcheck.py`, 24 tests on recorded answers: no network and no Word), and a self-test group (12) that reads the placed test drafts through Word: each entry with its bib key and the bib's text, each citation with its number, sentence, group, bullet and table row, and nothing changed by reading.
+
+### Changed
+
+- The `report`, `supervisor` and `status` skills (2026-12-14) point to the reference check before a report or a snapshot goes to the supervisor; `status` suggests it when the report changed since the last check.
+- The README, the design (sections 7, 10, 12 and 14), `AGENTS.md`, the engine's README and the decisions (D58–D62) describe the reference check (2026-12-14).
+- `kit.py update` (2026-12-14) notes a brief written before `log/checks/` existed, so `--brief` can bring it up to date.
+- `scholar.py` (2026-12-14) keeps a record asked for afresh (the audit always asks again, D27) in the cache, replacing the older answer, so a later run with `--offline` can use it. Before, an offline reference check found no records to compare.
+- The README links the kit's page on the MCCE site, and D57 records that the repository lives in the mcce-lab organization, replacing D2 (2026-12-11).
+- The plugin's version is 0.6.0 (2026-12-14).
+
 ### Fixed
 
-- `ACCESSIBILITY.md` and the engine's README listed Office 2016 or later as a supported Word, while D14 says only Microsoft 365 Word is tested. Both now say which Word is tested and which is untested.
+- An arXiv answer with no entry (arXiv's service is sometimes busy and returns an empty feed) was cached, so the entry stayed "not found" until the cache was cleared (2026-12-14, found while testing the reference check). It is no longer cached.
+- `ACCESSIBILITY.md` and the engine's README listed Office 2016 or later as a supported Word, while D14 says only Microsoft 365 Word is tested. Both now say which Word is tested and which is untested (2026-12-11).
 
 ## [0.5.1] - 2026-12-07
 
