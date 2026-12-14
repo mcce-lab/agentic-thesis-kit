@@ -36,14 +36,17 @@ def crossref_file(doi: str) -> str:
 
 
 class Answer:
-    def __init__(self, body: bytes, status: int = 200, headers: dict | None = None):
-        self._body, self.status = body, status
+    def __init__(self, body: bytes, status: int = 200, headers: dict | None = None, url: str = ""):
+        self._body, self.status, self.url = body, status, url
         self.headers = Message()
         for k, v in (headers or {}).items():
             self.headers[k] = v
 
-    def read(self):
-        return self._body
+    def read(self, n: int = -1):
+        return self._body if n is None or n < 0 else self._body[:n]
+
+    def geturl(self):
+        return self.url
 
     def __enter__(self):
         return self
@@ -52,16 +55,17 @@ class Answer:
         return False
 
 
-def http_error(url: str, code: int, headers: dict | None = None):
+def http_error(url: str, code: int, headers: dict | None = None, body: bytes = b""):
     h = Message()
     for k, v in (headers or {}).items():
         h[k] = v
-    return urllib.error.HTTPError(url, code, "error", h, io.BytesIO(b""))
+    return urllib.error.HTTPError(url, code, "error", h, io.BytesIO(body or b""))
 
 
 class FakeNet:
     """Routes a request URL to a recorded answer. `extra` maps a regex to
-    (status, body bytes, headers) for a test's own answers."""
+    (status, body bytes, headers) for a test's own answers, or (status, body
+    bytes, headers, final URL) for a page reached by a redirect."""
 
     def __init__(self, extra: dict | None = None, budget: str = "0.0950"):
         self.calls: list[str] = []
@@ -71,11 +75,12 @@ class FakeNet:
     def __call__(self, req, timeout=None):
         url = req.full_url
         self.calls.append(url)
-        for pat, (status, body, headers) in self.extra.items():
+        for pat, ans in self.extra.items():
             if re.search(pat, url):
+                status, body, headers = ans[:3]
                 if status >= 400:
-                    raise http_error(url, status, headers)
-                return Answer(body, status, headers)
+                    raise http_error(url, status, headers, body)
+                return Answer(body, status, headers, url=ans[3] if len(ans) > 3 else url)
         oa = {"X-RateLimit-Remaining-USD": self.budget, "X-RateLimit-Cost-USD": "0"}
         m = re.match(r"https://doi\.org/ra/(.+)$", url)
         if m:

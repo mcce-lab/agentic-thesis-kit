@@ -666,7 +666,6 @@ class Lit:
 
     # ------------------------------------------------------------------ the audit
     def verify(self, keys: list[str] | None = None) -> int:
-        import bib
         entries = self.bib_entries()
         if keys:
             unknown = [k for k in keys if k not in entries]
@@ -676,25 +675,7 @@ class Lit:
         lines = [f"# Source check, {TODAY}", "", "Each bib entry against its registered record (D27).", ""]
         counts = collections.Counter()
         for key, e in entries.items():
-            found, how = self._record_for(e)
-            issues: list[tuple[str, str]] = []
-            if isinstance(found, str):
-                issues.append(("FAIL" if found.startswith("NOT FOUND") else "INFO", found))
-                r = None
-            else:
-                r = found
-                issues += rec.compare(e, r, plain=bib.tex)
-                if e["kind"] == "arxiv" or r["kind"] == "preprint":
-                    if r.get("published_doi"):
-                        issues.append(("WARN", f"cited as a preprint, but it is published: DOI {r['published_doi']}"))
-                    else:
-                        pub = self.published_version(r)
-                        if pub:
-                            issues.append(("WARN", f"cited as a preprint; a published version seems to exist: "
-                                                   f"{pub['venue']}, {pub['year']}, DOI {pub['doi']}"))
-                if how == "title" and r.get("doi"):
-                    issues.append(("INFO", f"found by its title; the record has the DOI {r['doi']}: "
-                                           "add it to the entry"))
+            r, how, issues = self.check_entry(e)
             level = "FAIL" if any(i[0] == "FAIL" for i in issues) else \
                 "WARN" if any(i[0] == "WARN" for i in issues) else "OK"
             counts[level] += 1
@@ -715,6 +696,30 @@ class Lit:
         self._write_audit("sources", lines)
         self.out(self.client.budget_line())
         return 1 if counts["FAIL"] or counts["WARN"] else 0
+
+    def check_entry(self, e: dict) -> tuple[dict | None, str, list[tuple[str, str]]]:
+        """One bib entry against its registered record, fetched again: (the record or
+        None, how it was found, [(level, message)]). The audit and the reference
+        check (refcheck.py) both use it."""
+        import bib
+        found, how = self._record_for(e)
+        issues: list[tuple[str, str]] = []
+        if isinstance(found, str):
+            issues.append(("FAIL" if found.startswith("NOT FOUND") else "INFO", found))
+            return None, "", issues
+        r = found
+        issues += rec.compare(e, r, plain=bib.tex)
+        if e["kind"] == "arxiv" or r["kind"] == "preprint":
+            if r.get("published_doi"):
+                issues.append(("WARN", f"cited as a preprint, but it is published: DOI {r['published_doi']}"))
+            else:
+                pub = self.published_version(r)
+                if pub:
+                    issues.append(("WARN", f"cited as a preprint; a published version seems to exist: "
+                                           f"{pub['venue']}, {pub['year']}, DOI {pub['doi']}"))
+        if how == "title" and r.get("doi"):
+            issues.append(("INFO", f"found by its title; the record has the DOI {r['doi']}: add it to the entry"))
+        return r, how, issues
 
     def cross_check(self) -> list[tuple[str, str]]:
         """The drafts, the bib and the catalogue agree: every cited key is in the

@@ -22,12 +22,17 @@ Rules it keeps (docs/decisions.md, D23):
   and busy answers (HTTP 429, 5xx) are retried with a pause.
 - Downloads keep only PDFs: a web page instead of a PDF, a refusal (HTTP 401 or
   403) or a file over 60 MB is reported, never worked around.
+- `page(url)` opens a cited link as a reader would, for the reference check
+  (refcheck.py, D60). A refusal or a robot check (a "verify you are human"
+  page) is reported as such, never worked around: a person opens it.
 """
 from __future__ import annotations
 
 import hashlib
+import html
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -49,8 +54,19 @@ FREE_BUDGET_USD = 0.10            # OpenAlex, per network address and day, witho
 SEARCH_COST_USD = 0.001
 # Seconds between two calls to the same service.
 PACE = {"openalex": 0.15, "crossref": 0.1, "datacite": 0.2, "doi": 0.2, "arxiv": 3.1,
-        "europepmc": 0.2, "download": 1.0}
+        "europepmc": 0.2, "download": 1.0, "web": 0.5, "github": 1.0}
 RETRY_STATUS = {429, 500, 502, 503, 504}
+REFUSED_STATUS = {401, 403, 429, 503}     # a page that refuses an automated reader: a person opens it
+PAGE_MAX = 20 * 1024 * 1024               # the most of one page or PDF read for the reference check
+PAGE_TEXT_MAX = 400_000                   # the most of a page's text kept in the cache
+# A licence link on a landing page (arXiv's and open-access publishers' pages carry one).
+LICENCE_LINK = re.compile(r'href=["\'](https?://(?:creativecommons\.org/(?:licenses|publicdomain)/[^"\']+|'
+                          r'arxiv\.org/licenses/[^"\']+))', re.I)
+# Words of a robot check ("are you human?") page; such a page is reported, never answered by the kit.
+ROBOT_WORDS = re.compile(r"just a moment\.\.\.|cf-chl|challenge-platform|captcha|are you a robot|"
+                         r"verify (?:that )?you are (?:a )?human|verifying (?:that )?you are (?:a )?human|"
+                         r"verifying your browser|checking (?:if the site connection is secure|your browser)|"
+                         r"unusual traffic|access denied", re.I)
 OPENALEX_SELECT = ("id,doi,title,display_name,publication_year,publication_date,type,type_crossref,"
                    "cited_by_count,is_retracted,open_access,best_oa_location,primary_location,"
                    "locations,authorships,biblio,ids,referenced_works_count")
@@ -167,13 +183,17 @@ class Client:
             pass
 
     def get(self, url: str, service: str, accept: str = "application/json", cache: bool = True):
-        """GET a JSON answer (or text, for XML), cached in the workspace."""
-        cf = self._cache_file(service, url, accept) if cache else None
-        if cf and cf.exists() and not self.refresh:
+        """GET a JSON answer (or text, for XML), cached in the workspace. With
+        cache=False the service is asked again (a record checked afresh), and its
+        answer replaces the cached one, so that an offline run can use it."""
+        cf = self._cache_file(service, url, accept)
+        if cf and cf.exists() and ((cache and not self.refresh) or self.offline):
             return json.loads(cf.read_text(encoding="utf-8"))["body"]
         _, _, raw = self._open(url, accept, service)
         text = raw.decode("utf-8", errors="replace")
         body = json.loads(text) if "json" in accept else text
+        if service == "arxiv" and "atom" in accept and "<entry" not in text:
+            cf = None    # arXiv's API sometimes answers an empty feed when busy: ask again next time
         if cf:
             cf.parent.mkdir(parents=True, exist_ok=True)
             stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -249,6 +269,82 @@ class Client:
             out += self.openalex_list({"openalex_id": "|".join(chunk)}, per_page=50, select=select)
         return out
 
+    def doi_handle(self, doi: str) -> str:
+        """Where a DOI resolves to, from doi.org's handle record (no publisher page is
+        opened). Raises NotFound for a DOI that is not registered."""
+        ans = self.get(f"{DOI_ORG}/api/handles/{urllib.parse.quote(doi, safe='/')}", "doi")
+        if not isinstance(ans, dict) or ans.get("responseCode") != 1:
+            raise NotFound(f"doi.org does not know the DOI {doi}")
+        for v in ans.get("values") or []:
+            if v.get("type") == "URL":
+                return str((v.get("data") or {}).get("value") or "")
+        return ""
+
+    # ------------------------------------------------------------------ cited pages
+    def page(self, url: str, service: str = "web") -> dict:
+        """Open a cited web page or PDF as a reader would. Never raises for an HTTP
+        status: returns {url, status, final_url, content_type, robot, title, text,
+        pages, error}. `robot` is True for a refusal that is a robot check; such a
+        page is never answered or worked around (a person opens it in a browser).
+        `text` is the page's text (a PDF's pages joined by form feeds, `pages` their
+        number); `licence` a licence link on the page (Creative Commons, arXiv).
+        Cached in the workspace: a page that opened, and one that is gone (404,
+        410); a refusal, a robot check or no answer is asked again next time."""
+        cf = self._cache_file(service + "-page", url, "page")
+        if cf and cf.exists() and not self.refresh:
+            return json.loads(cf.read_text(encoding="utf-8"))
+        out = {"url": url, "status": 0, "final_url": url, "content_type": "", "robot": False, "title": "",
+               "licence": "", "text": "", "pages": 0, "error": ""}
+        if self.offline:
+            out["error"] = "offline, and no cached answer for this page"
+            return out
+        req = urllib.request.Request(url, headers={
+            "User-Agent": USER_AGENT,
+            "Accept": "text/html,application/xhtml+xml,application/pdf;q=0.9,*/*;q=0.8"})
+        self._pace(service)
+        self.calls += 1
+        headers = None
+        try:
+            with self._urlopen(req, timeout=TIMEOUT) as r:
+                out["status"] = getattr(r, "status", 200)
+                out["final_url"] = r.geturl() if hasattr(r, "geturl") else url
+                headers = r.headers
+                body = r.read(PAGE_MAX + 1)
+        except urllib.error.HTTPError as e:
+            out["status"] = e.code
+            out["final_url"] = e.geturl() or url
+            headers = e.headers
+            try:
+                body = e.read(200_000) or b""
+            except Exception:  # noqa: BLE001 - an error page without a body
+                body = b""
+            e.close()
+        except (urllib.error.URLError, TimeoutError, ConnectionError, ValueError) as e:
+            out["error"] = f"cannot connect ({getattr(e, 'reason', e)})"
+            return out
+        out["content_type"] = ((headers.get("Content-Type") if headers is not None else "") or "").split(";")[0]
+        if len(body) > PAGE_MAX:
+            out["error"] = f"over {PAGE_MAX // 2**20} MB: only its start was read"
+            body = body[:PAGE_MAX]
+        if body.lstrip()[:5] == b"%PDF-" or "pdf" in out["content_type"]:
+            out["text"], out["pages"] = pdf_bytes_text(body)
+            out["title"] = " ".join(out["text"].split())[:160]
+        else:
+            src = decode_html(body, headers)
+            out["title"] = html_title(src)
+            m = LICENCE_LINK.search(src)
+            out["licence"] = html.unescape(m.group(1)) if m else ""
+            out["text"] = html_to_text(src)[:PAGE_TEXT_MAX]
+            out["pages"] = 1 if out["text"].strip() else 0
+            cf_mitigated = (headers.get("cf-mitigated") if headers is not None else "") or ""
+            refused = out["status"] in REFUSED_STATUS
+            out["robot"] = cf_mitigated.lower() == "challenge" or bool(ROBOT_WORDS.search(out["title"])) or (
+                (refused or len(out["text"]) < 3000) and bool(ROBOT_WORDS.search(src[:20000])))
+        if cf and (200 <= out["status"] < 400 or out["status"] in (404, 410)) and not out["robot"]:
+            cf.parent.mkdir(parents=True, exist_ok=True)
+            cf.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+        return out
+
     # ------------------------------------------------------------------ arXiv, Europe PMC
     def arxiv_atom(self, ids: list[str]) -> str:
         q = urllib.parse.urlencode({"id_list": ",".join(ids), "max_results": len(ids)})
@@ -283,6 +379,49 @@ class Client:
         part.write_bytes(body)
         part.replace(dest)
         return dest
+
+
+def decode_html(body: bytes, headers=None) -> str:
+    m = re.search(r"charset=([\w-]+)", (headers.get("Content-Type") or "") if headers is not None else "", re.I)
+    try:
+        return body.decode(m.group(1) if m else "utf-8", errors="replace")
+    except LookupError:
+        return body.decode("utf-8", errors="replace")
+
+
+def html_title(src: str) -> str:
+    """A page's title: its citation_title or og:title tag, else its <title>."""
+    for name in ("citation_title", "og:title", "dc.title"):
+        m = re.search(rf'<meta[^>]+(?:name|property)=["\']{re.escape(name)}["\'][^>]*content=["\']([^"\']+)',
+                      src, re.I) or re.search(rf'<meta[^>]+content=["\']([^"\']+)["\'][^>]*(?:name|property)='
+                                              rf'["\']{re.escape(name)}["\']', src, re.I)
+        if m:
+            return " ".join(html.unescape(m.group(1)).split())
+    m = re.search(r"<title[^>]*>(.*?)</title>", src, re.I | re.S)
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", m.group(1))).split()) if m else ""
+
+
+def html_to_text(src: str) -> str:
+    """The readable text of a page: no scripts, styles or tags."""
+    src = re.sub(r"(?is)<(script|style|noscript|svg|head)\b.*?</\1>", " ", src)
+    src = re.sub(r"(?i)<br\s*/?>|</(p|div|li|tr|h[1-6]|section|article|table)>", "\n", src)
+    text = html.unescape(re.sub(r"<[^>]+>", " ", src))
+    return "\n".join(" ".join(line.split()) for line in text.splitlines() if line.strip())
+
+
+def pdf_bytes_text(body: bytes) -> tuple[str, int]:
+    """The text of a PDF given as bytes, its pages joined by form feeds, and the
+    number of pages. ('', 0) if PyMuPDF is missing or the PDF cannot be read."""
+    try:
+        import pymupdf
+    except ImportError:
+        return "", 0
+    try:
+        with pymupdf.open(stream=body, filetype="pdf") as d:
+            pages = [pg.get_text() for pg in d]
+    except Exception:  # noqa: BLE001 - a broken PDF is just no text
+        return "", 0
+    return "\f".join(" ".join(p.split()) for p in pages), len(pages)
 
 
 def retry_after(headers, attempt: int) -> float:

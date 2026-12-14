@@ -61,6 +61,8 @@ DEFAULT_PATHS = {
     "meetings": "log/meetings",
     "questions": "log/questions.md",
     "progress": "log/progress",
+    "checks": "log/checks",
+    "verdicts": "log/checks/verdicts.yaml",
     "cache": ".cache",
 }
 # Report settings a workspace may set (the project and supervisor layers, design.md section 6).
