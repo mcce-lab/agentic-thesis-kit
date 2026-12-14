@@ -317,6 +317,7 @@ Report template: `{template}` from the kit's `{pack['id']}` pack.
 | `log/meetings/` | one record per exchange with the supervisor (meeting, email, message, comments, what was sent), and the files the supervisor sent back, read-only (`log/meetings/README.md`) |
 | `log/questions.md` | questions for the supervisor: open, asked, answered or dropped |
 | `log/progress/` | one progress summary per week, every item with its evidence |
+| `log/checks/` | the reference checks of the report (`<date>-references-<name>.md`: every entry's link and record, every cited sentence) and the verdicts on the cited sentences, kept between checks (`verdicts.yaml`) |
 | `.cache/` | text from PDFs, test copies, check reports (not versioned) |
 
 ## Rules
@@ -332,7 +333,7 @@ Report template: `{template}` from the kit's `{pack['id']}` pack.
 
 ## The kit
 
-- In Claude Code: `/thesis:status` (where things stand), `/thesis:ideate` (topic candidates, checked, for the first supervisor meeting), `/thesis:proposal` (the proposal and its first sources), `/thesis:literature` (find, check, file and note sources), `/thesis:audit` (check sources and claims), `/thesis:write` (a chapter from sources), `/thesis:report` (place, check, snapshot, PDF), `/thesis:supervisor` (what the supervisor said or sent: records, rules, questions; what to send next), `/thesis:progress` (the week's summary, with evidence), `/thesis:experiments` (the plan, datasets, recorded runs and result tables), `/thesis:figures` (figures made by scripts or drawn, each with its record), `/thesis:doctor` (Word, Python, packages).
+- In Claude Code: `/thesis:status` (where things stand), `/thesis:ideate` (topic candidates, checked, for the first supervisor meeting), `/thesis:proposal` (the proposal and its first sources), `/thesis:literature` (find, check, file and note sources), `/thesis:audit` (check sources and claims, and the report's references and links), `/thesis:write` (a chapter from sources), `/thesis:report` (place, check, snapshot, PDF), `/thesis:supervisor` (what the supervisor said or sent: records, rules, questions; what to send next), `/thesis:progress` (the week's summary, with evidence), `/thesis:experiments` (the plan, datasets, recorded runs and result tables), `/thesis:figures` (figures made by scripts or drawn, each with its record), `/thesis:doctor` (Word, Python, packages).
 - The pack used here, when this workspace was made: `{pack_dir}` (its `rules.md`, and its template's `guide.md` and `profile.yaml`).
 """
 
@@ -540,7 +541,8 @@ def cmd_init(a) -> int:
     today = dt.date.today().isoformat()
     w = Writer(root)
     for f in ("ideas", "sources/papers", "notes", "drafts/figures", "report/template", "report/versions",
-              "rules", "log/meetings", "log/progress", "code/figures", "data", "experiments/runs", ".cache"):
+              "rules", "log/meetings", "log/progress", "log/checks", "code/figures", "data", "experiments/runs",
+              ".cache"):
         w.folder(f)
     w.copy("report/template/template.docx", prof.template_file, prof.sha256, read_only=True)
     w.copy("report/thesis.docx", prof.template_file, prof.sha256, read_only=False)
@@ -643,7 +645,31 @@ def cmd_status(a) -> int:
             res = next((ln.strip() for ln in reversed(found[-1].read_text(encoding="utf-8").splitlines())
                         if "RESULT" in ln), "?")
             print(f"last {kind}: {found[-1].name}: {res}")
+    for line in reference_check_status(proj.root, paths):
+        print(line)
     return 0
+
+
+def reference_check_status(root: Path, paths: dict) -> list[str]:
+    """The last reference check (refcheck.py): its result, and whether the report it
+    checked changed since."""
+    import re
+    checks = paths.get("checks")
+    found = sorted(checks.glob("*-references-*.md")) if checks and checks.exists() else []
+    if not found:
+        return []
+    last = found[-1]
+    text = last.read_text(encoding="utf-8")
+    res = next((ln.strip() for ln in reversed(text.splitlines()) if ln.startswith("RESULT")), "?")
+    out = [f"last reference check: {last.name}: {res}"]
+    m = re.search(r"\*\*Report:\*\* `([^`]+)`, SHA-256 `([0-9a-f]+)", text)
+    if m:
+        import workspace
+        checked = root / m.group(1)
+        if checked.exists() and not workspace.sha256(checked).startswith(m.group(2)):
+            out.append(f"  note: {m.group(1)} changed since that check; run it again before the report is sent "
+                       "(the audit skill, check 6)")
+    return out
 
 
 def supervisor_status(sw) -> list[str]:
@@ -727,7 +753,8 @@ def cmd_update(a) -> int:
     import workspace
     root, cfg = sw.root, sw.config
     plan: list[tuple[str, object]] = []          # (what it does, how)
-    for rel in ("ideas", "log/meetings", "log/progress", "rules", "code/figures", "data", "experiments/runs"):
+    for rel in ("ideas", "log/meetings", "log/progress", "log/checks", "rules", "code/figures", "data",
+                "experiments/runs"):
         if not (root / rel).exists():
             plan.append((f"make {rel}/", lambda rel=rel: (root / rel).mkdir(parents=True, exist_ok=True)))
     texts = supervisor_files() + experiment_files() + [("ideas/README.md", IDEAS_README), ("notes/README.md", NOTES_README),
@@ -773,7 +800,7 @@ def cmd_update(a) -> int:
         plan.append((f"set kit_version to {kit_version()} in thesis.yaml (was {cfg.get('kit_version')})", setv))
     print(f"workspace: {root} (made with kit {cfg.get('kit_version')}, this kit is {kit_version()})")
     brief_file = root / "AGENTS.md"
-    if not a.brief and brief_file.exists() and "/thesis:figures" not in brief_file.read_text(encoding="utf-8"):
+    if not a.brief and brief_file.exists() and "log/checks/" not in brief_file.read_text(encoding="utf-8"):
         print("  note: AGENTS.md (the brief for agents) predates this kit's skills; `--brief` rewrites it "
               "(the old one is saved in .cache/)")
     if not plan:

@@ -75,7 +75,7 @@ Then write the mark at the end of each point in the record: `→ S7`, `→ Q3`, 
 
 1. **What changed since the last exchange:** the newest record's date, then `py "${CLAUDE_PLUGIN_ROOT}/engine/kit.py" progress` (this week) and, if the last exchange was earlier, `--week` for the weeks in between. Or the newest summary in `log/progress/` (the `progress` skill writes one).
 2. **What is open:** `SUP open`: the questions and the actions not done. Ask the students which questions to raise, and whether any new ones should be added (`SUP question add`).
-3. **What to send, if anything:** a snapshot of the report and its PDF, made with the `report` skill (`WORD snapshot`, then `WORD pdf`). Name it by its version and SHA-256 from `report/VERSIONS.md`. The snapshot itself is never edited.
+3. **What to send, if anything:** a snapshot of the report and its PDF, made with the `report` skill (`WORD snapshot`, then `WORD pdf`). Name it by its version and SHA-256 from `report/VERSIONS.md`. The snapshot itself is never edited. Before it is sent, check its references and citations with the `audit` skill's check 6 (`py "${CLAUDE_PLUGIN_ROOT}/engine/refcheck.py" run report/versions/FILE.docx --hidden`), and tell the students what still needs attention.
 4. **A draft message,** short and polite, in the students' voice: what they send, what changed since the last exchange, the questions, numbered. Show it; the students edit it and send it themselves.
 5. **After they say it went:** a `sent` record (`SUP new "TITLE" --channel sent --date ... --reviewed "v05, sha256 ..."`), with what was sent, to whom, by which channel, and the questions as points ending in `→ Q1` and so on. Then `SUP question asked Q1 RECORD-NAME` for each question asked, and `SUP check`.
 

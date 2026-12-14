@@ -27,7 +27,7 @@ Before anything: run `py "${CLAUDE_PLUGIN_ROOT}/engine/supervisor.py" rules --fo
 6. **Show the students** the PNGs (or the PDF), the check result, the rules marked `people` for the report (from step 0) for them to check on the pages, and anything you could not verify. Wait for their go.
 7. **On the report:** after their go, `WORD place drafts/chN_<name>.md --chapter N`, then `WORD check`, then `WORD pdf .cache/chN.pdf --chapter N --png .cache/png`. Check that earlier chapters' text did not change (only citation numbers may move).
 8. **Overlap check** on the placed text: `WORD text .cache/thesis.txt`, then the `write` skill's overlap check on `.cache/thesis.txt`.
-9. **Snapshot**, once the students are happy: `WORD snapshot --label chN --note "Chapter N placed"`. It saves a read-only copy in `report/versions/` and records its hash in `report/VERSIONS.md`.
+9. **Snapshot**, once the students are happy: `WORD snapshot --label chN --note "Chapter N placed"`. It saves a read-only copy in `report/versions/` and records its hash in `report/VERSIONS.md`. Before a snapshot goes to the supervisor, check its references and citations: the `audit` skill's check 6 (`py "${CLAUDE_PLUGIN_ROOT}/engine/refcheck.py" run report/versions/FILE.docx --hidden`), which opens every link and reads every cited sentence against its source.
 10. **Log it:** a dated line in the draft's `## Changes` ("placed in the report") and in `log/CHANGELOG.md`.
 
 ## Other commands
@@ -42,6 +42,7 @@ Before anything: run `py "${CLAUDE_PLUGIN_ROOT}/engine/supervisor.py" rules --fo
 | Add a citation after some text | `WORD cite --para N --after "TEXT" KEY [KEY ...] [--path PATH]` (the key must be in the bib) |
 | Rebuild the reference list (order of first citation) | `WORD sync-refs [PATH]` |
 | Put citation groups in ascending order | `WORD sort-cites [PATH]` |
+| Every reference's link, landing page and record, and every cited sentence against its source (read-only; the `audit` skill, check 6) | `py "${CLAUDE_PLUGIN_ROOT}/engine/refcheck.py" run [PATH] --hidden` |
 | Set every chapter table to the workspace's table settings (header row, table design, kept whole), for example when the audit reports a table placed by an older kit or the table design changed | `WORD tables [PATH]` |
 | Update every field, the contents and the lists | `WORD update [PATH]` |
 | PDF of some pages | `WORD pdf OUT.pdf [PATH] --pages 12-15 [--png DIR]` (physical pages, counted from the title page) |
@@ -50,4 +51,4 @@ Before anything: run `py "${CLAUDE_PLUGIN_ROOT}/engine/supervisor.py" rules --fo
 
 ## What the checks cannot judge
 
-The audit and link check prove the report follows the template and that every link resolves. They cannot judge how a page looks (always look at the PNGs), whether a figure or table is explained in the text, or whether a cross-reference points to the item the sentence means. Say so when reporting a PASS.
+The audit and link check prove the report follows the template and that every link inside it resolves (the reference check, `refcheck.py`, opens the links that leave it). They cannot judge how a page looks (always look at the PNGs), whether a figure or table is explained in the text, or whether a cross-reference points to the item the sentence means. Say so when reporting a PASS.
