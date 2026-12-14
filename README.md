@@ -24,9 +24,9 @@
 
 An open-source kit of agent skills, packaged as a Claude Code plugin, for students writing a thesis. It finds and checks topic ideas, writes the proposal, searches and verifies the literature, drafts chapters from checked sources, records experiments and makes figures from them, keeps the supervisor's feedback as rules, and builds the report in the university's own Word template, with Word itself doing every style, caption, cross-reference and reference.
 
-Every step ends with a check. A citation points to a source the kit found and verified, a number in a draft matches its source or the experiment run that produced it, and the report is audited against the template before it is handed in. The choices and the judgement stay with the students.
+Every step ends with a check. A citation points to a source the kit found and verified, a number in a draft matches its source or the experiment run that produced it, and the report is audited against the template, and its references and citations against their sources, before it is handed in. The choices and the judgement stay with the students.
 
-The current release is **0.5.1**. It runs on Windows with desktop Microsoft Word and ships with a pack for the M.S. in Computer and Communication Engineering (MCCE) at Lebanese International University. A complete [demo thesis](examples/demo-thesis/) shows every skill's output, and the [kit's page on the MCCE site](https://mcce.khaledsaeed.tech/thesis/kit) walks through the stages, the setup and the common questions.
+The current release is **0.6.0**. It runs on Windows with desktop Microsoft Word and ships with a pack for the M.S. in Computer and Communication Engineering (MCCE) at Lebanese International University. A complete [demo thesis](examples/demo-thesis/) shows every skill's output, and the [kit's page on the MCCE site](https://mcce.khaledsaeed.tech/thesis/kit) walks through the stages, the setup and the common questions.
 
 ## What it does
 
@@ -38,7 +38,7 @@ A student can start at any point: with nothing yet, with an idea, with a reading
 | `ideate` | a course or an interest | three to five topic candidates, each checked against recent papers and the program's topic checks, with one-page summaries for the first supervisor meeting |
 | `proposal` | a chosen topic | the proposal in the program's sections, with research questions and its first checked sources |
 | `literature` | a topic | searched, screened and catalogued papers, legal open-access copies, notes with exact numbers and pages, the gaps in the field and a survey report |
-| `audit` | a set of sources and drafts | a check that every source is real and correctly cited, that it was not retracted, and that every number in the text matches its source |
+| `audit` | a set of sources and drafts, or the report | a check that every source is real and correctly cited, that it was not retracted, and that every number in the text matches its source; for the report, a check of every reference's link, landing page and record and of every cited sentence against its source, written up as a dated report that lists the correct items too |
 | `write` | an outline and the notes | chapter drafts that are sourced, verified, edited for reading and checked for copied wording |
 | `experiments` | the research questions, the data and the students' code | a plan written before the runs, a register of datasets with their licences and hashes, every run recorded (failed ones too), results tables made from the runs, and a check that every result in the text matches its run |
 | `figures` | the recorded runs, a design, the students' own drawings | plots made by scripts in the template's font and size, diagrams scripted or drawn, each with a record of what it was made from, and a check for stale, blurry, uncredited or unused figures |
@@ -80,7 +80,7 @@ The skills follow the open [Agent Skills](https://agentskills.io) format, so oth
 
 ## Demo thesis
 
-[`examples/demo-thesis/`](examples/demo-thesis/) is a fictional thesis on intrusion detection for home IoT networks, run through every skill: topic candidates and the proposal, seven real sources checked against their records with notes and a gap list, Chapter 1 in the draft format, the supervisor's records and rules, a weekly progress summary, and a pilot experiment on synthetic data with its recorded runs, results table and figures. Every check the kit offers passes on it.
+[`examples/demo-thesis/`](examples/demo-thesis/) is a fictional thesis on intrusion detection for home IoT networks, run through every skill: topic candidates and the proposal, seven real sources checked against their records with notes and a gap list, Chapter 1 in the draft format, the supervisor's records and rules, a weekly progress summary, a pilot experiment on synthetic data with its recorded runs, results table and figures, and the reference check of a report with Chapter 1 placed. Every check the kit offers passes on it.
 
 ## How it is built
 

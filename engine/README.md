@@ -7,6 +7,7 @@ Python helpers behind the skills. A student never needs to run them by hand.
 - **The ideas engine** (`ideas.py`) makes and checks the topic candidates and the proposal. The `ideate` and `proposal` skills call it. It is described [below](#the-ideas-engine).
 - **The supervisor engine** (`supervisor.py`) keeps the records of every exchange with the supervisor, the rules and the questions, and gathers a week's facts. The `supervisor` and `progress` skills call it, and every skill reads its rules through it. It is described [below](#the-supervisor-engine).
 - **The experiments and figures engines** (`experiments.py`, `figures.py`) keep the experiment plan, the datasets and one read-only record per run, make results tables, make figures from scripts with a record of their inputs, and check that every result and figure in the drafts matches what it came from. The `experiments` and `figures` skills call them. They are described [below](#the-experiments-and-figures-engines).
+- **The reference check** (`refcheck.py`) reads the report's reference list and citations through Word, read-only, then checks every entry's link, landing page and record, and lists every cited sentence with what its source says, for a verdict that carries over between checks. The `audit` skill calls it. It is described [below](#the-reference-check).
 
 The rest of this section is about the Word engine.
 
@@ -43,6 +44,7 @@ The rest of this section is about the Word engine.
 | `xrefs.py` | The read-only link check (below) |
 | `selftest.py` | Checks on copies of a pack's template; run after any change here, and for every new template |
 | `tests/` | The self-test's bibliography (two real papers), figure and test drafts; the unit tests (`test_*.py`) and their recorded service answers (`fixtures/lit/`) |
+| `inventory.py`, `links.py`, `refcheck.py` | The reference check (below) |
 
 ## Commands
 
@@ -117,7 +119,7 @@ It also prints which chapter refers to which, for a review by eye. It changes no
 
 | File | What it is |
 |---|---|
-| `scholar.py` | The client for OpenAlex, Crossref, DataCite, doi.org, arXiv and Europe PMC: caching in `.cache/scholar/`, a polite pace per service, retries, the OpenAlex budget, PDF downloads that keep only PDFs (D23, D26) |
+| `scholar.py` | The client for OpenAlex, Crossref, DataCite, doi.org, arXiv and Europe PMC: caching in `.cache/scholar/`, a polite pace per service, retries, the OpenAlex budget, PDF downloads that keep only PDFs (D23, D26); for the reference check, a DOI's registered link and a page's status, title, text and licence, with robot checks recognised (D60) |
 | `records.py` | One record shape from every service; bib keys; BibTeX entries written from a record; the comparison of a bib entry with its record (D25, D27) |
 | `catalogue.py` | `sources/catalogue.csv`: every source considered, with its status and reason (D24) |
 | `papers.py` | The text of a PDF, with a form feed between pages (and only there: control characters inside a page become spaces); Europe PMC's full text; the DOIs and arXiv IDs on a paper's first pages |
@@ -203,6 +205,29 @@ py engine/figures.py check                           # stale, unrecorded, blurry
 ```
 
 A result in a draft names its run: `0.91 [RUN: E1/pca f1 mean]` (also `std`, `min`, `max`, `n`; `E1/pca@validation` for another split; or one run's folder name). A table made by `table` keeps its `<!-- RUNTABLE: ... -->` line, so `check` recomputes every cell. `check` compares each printed number with the runs at its printed precision. `claims.py` counts these results as traced, and `place_draft.py` drops the markers and keeps the numbers. A figure's sidecar `drafts/figures/NAME.fig.yaml` records its kind, description (the picture's alternative text in Word), script and inputs with their SHA-256, or its editable source; `check` reports a figure whose script, inputs or source changed since it was made.
+
+## The reference check
+
+`refcheck.py` checks what a reader of the report will see: every entry of its reference list and every citation in its text, tables and captions (D58–D62). It reads the report once, through Word and read-only; everything after that needs no Word, so a run can be written again from its saved data (`report`). It changes nothing in the report, the bib or the drafts.
+
+| File | What it is |
+|---|---|
+| `inventory.py` | Reads the report through Word, read-only: each entry with its number, bookmark, bib key, text and links; each citation with the number it shows, its chapter and section, its sentence (a table's citation gets its row, with the column names), and the other sources cited with it (D59) |
+| `links.py` | Checks each entry: its text against the bib's, its locator and access date, its link (it opens, and lands on a page with the entry's title), its DOI (doi.org, without opening the publisher's page), its record (through `lit.py`'s comparison), its arXiv version and licence, its GitHub repository and commit, and whether its source has text in the workspace (D60) |
+| `refcheck.py` | The command line, the claims (a sentence and one source it cites, with a fingerprint), the checks of the citations against each other, the verdicts and the report (D61, D62) |
+
+```powershell
+py engine/refcheck.py run [PATH] [--only KEY,KEY] [--refresh] [--offline] [--hidden]
+py engine/refcheck.py report [PATH]                  # again, from the last run and the verdicts: no Word, no network
+py engine/refcheck.py find KEY "PATTERN" [...]       # where a phrase or number is in a source, with its page
+py engine/refcheck.py merge FILE [FILE ...]          # verdicts from filled-in copies of the run's todo.yaml
+```
+
+`PATH` is the report (the default) or a snapshot. A run keeps its data in `.cache/refcheck/<name>/`: `inventory.json`, `links.json`, `claims.json`, `worksheet.md` (every claim with the numbers and quoted phrases found in its source, with their pages, and its note's facts), `todo.yaml` (the claims with no verdict) and `text/` (the pages it opened, for a source with no text in the workspace). The report of the check, `log/checks/<date>-references-<name>.md`, lists everything, the correct items too, and ends with `RESULT: PASS` or `RESULT: ATTENTION: N item(s)`. Exit code 0 means nothing needs attention, 1 something does, 2 the check could not run.
+
+- **Verdicts carry over.** A claim's verdict (supported, partly, not supported, not checkable; where; a short paraphrase of the evidence; a note and a severity) is kept in `log/checks/verdicts.yaml` under the claim's fingerprint: the bib key and a hash of the sentence without its citation numbers. Renumbered citations keep their verdicts; a changed sentence is read again. `merge` refuses an incomplete verdict.
+- **What a script cannot open, a person does.** A site that refuses an automated reader (HTTP 401, 403, 429, 503) or shows a robot check is marked *BY HAND*, never worked around. The person's result goes under `links:` in the same file, and the next report uses it.
+- **Polite and cached.** Pages and records go through `scholar.py`, with its pace per service and its cache. A page that opened, or is gone, is kept; a refusal or a robot check is asked again next time. `--offline` uses only the cache.
 
 ## Tests
 

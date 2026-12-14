@@ -350,3 +350,42 @@ Reason: the demo must run anywhere, show the whole chain from data to sentence, 
 Replaces D2. The repository moved from the owner's personal GitHub account to the mcce-lab organization, next to the MCCE site and the community files every mcce-lab repository shares: the code of conduct, the security policy and the issue forms. There is still one maintainer, and contributions come in through the issue forms and pull requests described in `CONTRIBUTING.md`.
 
 Reason: the kit, the site that presents it and the shared community files are kept in one place, under one name.
+
+## D58. v0.6 checks the report's references, inside `audit` (2026-12-14)
+
+The reference check is a new check (6) of the `audit` skill, with its own engine command, `engine/refcheck.py`, not a new skill. It checks the report itself, as a reader sees it: every entry of the reference list and every citation in the text, tables and captions. The `report`, `supervisor` and `status` skills point to it before a report or a snapshot goes to the supervisor, and `kit.py status` shows the last check's result and whether the report changed since.
+
+Reason: checking sources and claims is the audit's work; a second skill for the same question would split it. The drafts' checks cannot see what the report shows: an entry placed before the bib changed, a link that broke since, a sentence edited in Word.
+
+## D59. The report is read once, through Word, read-only (2026-12-14)
+
+`engine/inventory.py` opens the report (or a snapshot) read-only in the engine's own Word instance and reads each entry (number, bookmark, bib key, text, links) and each citation (the number it shows, its chapter and section, its sentence, and the sources cited with it). A table's citation gets its row with the column names; the contents and the lists are skipped. Everything after that reads the saved inventory and needs no Word, so the report of a check can be written again on any system.
+
+Reason: the report changes only through Word (rule 1 of the `report` skill), and reading it the same way gives the numbers and text Word shows. One read keeps the check fast and leaves the report untouched; its SHA-256 is recorded, so a later report says whether it changed.
+
+## D60. What is checked for each entry (2026-12-14)
+
+- the entry's text is the bib's, formatted in the citation style (a difference means the bib changed after the entry was placed);
+- it has a locator (a DOI, an arXiv ID or a URL), and a web page, software or dataset has an access date where the style asks for one (IEEE);
+- its link opens, and lands on a page whose title holds the entry's title (at least 60% of its words); a redirect elsewhere is a note;
+- a DOI is registered: doi.org's handle service is asked, and the publisher's page is not opened;
+- its record (Crossref, DataCite, arXiv, OpenAlex) matches the entry, through the same comparison as `lit.py verify`;
+- an arXiv entry's cited version exists and is not withdrawn, and its licence is given;
+- a GitHub link's repository and pinned commit exist (GitHub's API);
+- its source has text in the workspace, or the page the check opened is kept for its claims.
+
+A site that refuses an automated reader (HTTP 401, 403, 429, 503) or shows a robot check is marked *BY HAND*: a person opens it in a browser and records the result. The check never works around a refusal, never solves a captcha and sends no personal data; it uses the literature engine's client, its pace per service and its cache. No new package is needed.
+
+Reason: these are the faults a reader or a committee finds: a dead link, a page that is not the cited work, a DOI that does not resolve, an entry that names the wrong version. Opening publishers' pages one by one is slow and often refused; the DOI registry answers the same question politely.
+
+## D61. A verdict for every cited sentence, kept between checks (2026-12-14)
+
+Every pair of a cited sentence and a source it cites is a claim. The check lists each claim with the facts it found in the source (numbers and quoted phrases with their pages, and the note's facts); an agent or a student reads it against the source and gives a verdict: supported, partly, not supported or not checkable, with where the source says it, the evidence as a short paraphrase (a few quoted words at most), and for a fault a note and a severity (fix, minor, info). Verdicts live in `log/checks/verdicts.yaml`, under a fingerprint of the bib key and the sentence without its citation numbers, and carry over to later checks while the sentence and the source stay the same. Links checked by hand go in the same file. `refcheck.py merge` refuses an incomplete verdict.
+
+Reason: a script finds a number, but only reading tells whether a sentence says what its source says. Keeping the verdicts makes the next check read only what changed; the fingerprint survives renumbering. A paraphrase keeps the file free of copied text.
+
+## D62. The check writes a dated report that lists everything (2026-12-14)
+
+The report of the check is `log/checks/<date>-references-<name>.md`, versioned with the workspace: a summary, what needs attention, the citations' consistency (every entry cited, every citation resolved and showing its entry's number, numbered by first citation and grouped in ascending order in a numbered style, no source listed twice), notes, every reference with every check, and every citation by chapter with its verdict, the correct items too. It ends with `RESULT: PASS` or `RESULT: ATTENTION: N item(s)`. The run's working data (the inventory, the worksheet, the claims without a verdict, the pages opened) stays in `.cache/refcheck/<name>/`. Run it before a report goes to the supervisor and after references are added.
+
+Reason: a report that lists only faults cannot show what was checked; one that lists everything is the record the students can show. The working data is large and can be made again, so it stays out of git.
