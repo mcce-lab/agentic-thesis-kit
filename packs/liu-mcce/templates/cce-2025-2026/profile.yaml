@@ -24,6 +24,21 @@ sections:                # Word sections, counted from 1
   front_matter: 2        # dedication to list of symbols; roman page numbers
   body: 3                # chapters, appendices, references; arabic page numbers from 1
 
+# The title page's placeholders, by the text the template has in them, or by their cell
+# in the "Approved By" table (row, column).
+title_page:
+  guidance: "[A good title should be short"      # the advice under the title; it goes once the title is typed
+  fields:
+    - {id: title, placeholder: THESIS TITLE, ask: "Short and descriptive, with the most distinct features of the work"}
+    - {id: student_1, placeholder: "First_Name1 Middle_Initial. Last_Name1, ID1", ask: "First name, middle initial, last name, student ID"}
+    - {id: student_2, placeholder: "First_Name2 Middle_Initial. Last_Name2, ID2", ask: "First name, middle initial, last name, student ID"}
+    - {id: city, placeholder: "Beirut, Lebanon", ask: "The campus; keep it if it is right"}
+    - {id: degree, placeholder: MASTER OF SCIENCE IN ELECTRONICS ENGINEERING, ask: "The degree's exact name; two lines if the students are from two disciplines"}
+    - {id: semester, placeholder: "Spring 2021 - 2022", ask: "The semester of the defense, in this format"}
+    - {id: supervisor, cell: [2, 1], placeholder: Title 1st_name last_name, ask: "Academic title, first name, last name"}
+    - {id: committee_1, cell: [4, 1], placeholder: Title 1st_name last_name, ask: "Known once the committee is named"}
+    - {id: committee_2, cell: [6, 1], placeholder: Title 1st_name last_name, ask: "Known once the committee is named"}
+
 styles:
   normal: builtin:Normal
   body: Body
@@ -77,22 +92,119 @@ lists:
   abbreviations_format: "{abbr}: {meaning}"            # one Body paragraph per entry, sorted
 
 # The template's fixed chapters. "fixed" titles must not be renamed.
+# `asks`: what the template's own text asks of each chapter, as points that can be answered
+# yes or no (`kit.py checklist --chapter N`). guide.md section 5 explains them.
 chapters:
-  - {number: 1, title: Introduction, fixed: true}
-  - {number: 2, title: Problem Statement, fixed: true}
-  - {number: 3, title: Background, fixed: true}
-  - {number: 4, title: Related Work/Literature Review, fixed: true}
+  - number: 1
+    title: Introduction
+    fixed: true
+    asks:
+      - Opens with an overview of the chapter that cross-references its sections
+      - Tells the reader what the project is about without assuming special knowledge, and makes them want to read on
+      - Gives the history of the domain and the work already done in it
+      - States the problem, with the disadvantages of the existing solutions that led to the objective
+      - States the project's objective, with a short overview of the idea and why it matters
+      - "For a research project: states the research objectives, defines the key concepts and variables, and outlines the background and the research approach"
+      - Ends with the thesis outline
+  - number: 2
+    title: Problem Statement
+    fixed: true
+    asks:
+      - Is short
+      - Answers "what specific problem will we solve?" (Chapter 1 answered "why are we looking at this domain?")
+  - number: 3
+    title: Background
+    fixed: true
+    asks:
+      - Gives the theory and technical knowledge needed to follow the work described later in the thesis
+      - Is written for a computer and communications engineer who does not know the specifics of the topic
+      - Holds only background that a later chapter uses
+  - number: 4
+    title: Related Work/Literature Review
+    fixed: true
+    asks:
+      - Is a critical appraisal, not a list of summaries
+      - Every section and statement answers "so what?"
+      - Is split into sections by subject, in a logical order
+      - "For each subject: introduces it briefly, states the arguments from the references, gives the authors' critical appraisal (the most important part), and cites the references"
+      - "Compares the thesis's work with closely related work on (1) the problem, (2) the approach, (3) the results and possibly (4) the methodology"
+      - Weighs advantages and disadvantages objectively
+      - Describes the methods that the results will later be compared with, here or in the analysis
   - number: 5
     title: Non-Technical Aspects
     fixed: true
     sections: [Introduction, Economical/Financial, Project Management, Ethical and Social,
                Environmental and Sustainability, Standards]
-  - {number: 6, title: Project Specifications and System Design, fixed: true}
+    asks:
+      - "Covers the non-technical aspects, as this chapter or as sections inside the others (every master thesis must)"
+      - "Economical/Financial: a cost-benefit analysis that justifies the project"
+      - "Economical/Financial: a bill of materials (parts, components, tools) with estimated costs"
+      - "Economical/Financial: the estimated labour effort in hours or days"
+      - "Economical/Financial: tangible benefits (savings, reductions) and intangible ones (stress, comfort, satisfaction)"
+      - "Project Management: scope, stakeholders, risks, schedule and milestones, with suitable tools and artifacts"
+      - "Ethical and Social: the aspects that apply among integrity, honesty, prudence, fairness, respect, conflict of interest, social responsibility, equity, confidentiality, informed consent and common good"
+      - "Ethical and Social: the effect on the community the system is deployed in, comparing the project's intent with its impact"
+      - "Environmental and Sustainability: the effect on the community's environment, such as waste and pollution, energy, natural resources, and community health, safety and welfare"
+      - "Standards: assesses the solution against the relevant engineering standards and the constraints that apply (for example ISO, ASTM, ANSI, NIST, IEC)"
+  - number: 6
+    title: Project Specifications and System Design
+    fixed: true
+    asks:
+      - Says what the system must do (use cases), before how it does it
+      - Gives the top-level design that meets each requirement
+      - Names the constraints that guide the decisions
+      - "Describes the system from more than one viewpoint. For software: business model, user interface, dynamic behaviour, data flow, data types, algorithms, static architecture"
+      - Goes from the requirements to the static architecture and its modules, then the other viewpoints
+      - Uses diagrams extensively (UML, entity-relationship, state charts)
+      - Justifies the design (constraints, alternatives, and the reasons for each choice), related to the project's aims and to the Background chapter
+      - Describes the final design, and earlier states when there is a good reason to
+      - Leaves out fine details, above all details of code
   - number: 7
     title: Implementation and Results
     fixed: true
     sections: [Implementation, Results and Evaluation]
-  - {number: 8, title: Conclusion and Future Work, fixed: true}
+    asks:
+      - "Implementation: describes the system at a finer level than Chapter 6, down to the code"
+      - "Implementation: shows only code that is critical, of special interest, or a non-standard way of doing something; the full source code is given separately (an appendix or a disc)"
+      - "Implementation: names the unforeseen problems (complex or undocumented software, missing supporting software, aims that were too ambitious) and how far each was overcome"
+      - "Results: says to what extent the goals were reached"
+      - "Results: states the main results and discusses them, with tables and plots that are analysed and commented on"
+      - "Results: compares a new idea, algorithm or design with existing ones, and says why the comparison is sound"
+      - "Results: explains the reasoning behind the tests: which, why, and what they show"
+      - "Results: summarises every critical test, says how confident the authors are, and which tests would raise that confidence"
+      - "Results: evaluates strengths and weaknesses critically (ideas for improvement go to Future Work)"
+      - "Results: appraises the project as a whole, including the methodology and the programming language"
+  - number: 8
+    title: Conclusion and Future Work
+    fixed: true
+    asks:
+      - Is short
+      - Summarises the project's aims and restates the main results
+      - Brings in no new material
+      - Gives the authors' opinions, based on the main points already made
+      - Is honest and objective
+      - Says what was not covered for lack of time or resources
+      - Suggests further work that someone else could start from
+
+# The same for the parts around the chapters (`kit.py checklist --chapter abstract`).
+front_matter:
+  abstract:
+    title: Abstract
+    asks:
+      - "One block of about 200-250 words that fits on one page"
+      - "In five parts: the topic and the problem, the method, a very short summary of the main results, the main conclusions, the keywords"
+      - No references, acronyms, abbreviations or jargon
+      - "Ends with \"Keywords:\" and up to 5 keywords separated by semicolons"
+  abbreviations:
+    title: List of Symbols and Abbreviations
+    asks:
+      - Holds every symbol, abbreviation and acronym used in the thesis
+      - Is sorted alphanumerically
+  appendices:
+    title: Appendices
+    asks:
+      - Captions of appendix figures and tables are copied from the template's own appendix samples, then updated
+      - Holds the complete source code if it is not handed in separately
 
 # Known items of the unchanged template, so checks can tell them from new problems.
 template_facts:

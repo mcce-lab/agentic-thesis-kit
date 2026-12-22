@@ -44,8 +44,8 @@ The kit's `figures` skill reads **`figures:`**: the font (Times New Roman, the t
 When the department publishes a new template:
 
 1. Make a new folder under `templates/`, for example `templates/cce-2026-2027/`, and put the new file in it as `template.docx`, unchanged.
-2. Copy `profile.yaml` from the previous template, then check every value against the new file: style names, caption samples, chapter titles, anchors for the self-test, and the number of expected field errors. Write the new file's SHA-256 in `sha256`. Copy and update `guide.md` the same way.
+2. Copy `profile.yaml` from the previous template, then check every value against the new file: style names, caption samples, chapter titles and what the template asks of each (`asks:`), the title page's placeholders, anchors for the self-test, and the number of expected field errors. Write the new file's SHA-256 in `sha256`. Copy and update `guide.md` the same way.
 3. Run the engine's self-test on it: `py engine/selftest.py --pack liu-mcce --template cce-2026-2027`. Every check must pass.
 4. Add the template to `templates.available` in `pack.yaml`, and make it the `default` when it is the current one.
 
-A student switches a workspace to another template by setting `template:` in their `thesis.yaml`. Moving a report that is already placed into a new template is not supported yet.
+A student switches a workspace to another template by setting `template:` in their `thesis.yaml`. A report that is already placed does not move by itself: its chapters are written out as drafts (`word.py export`) and placed again in the new template.

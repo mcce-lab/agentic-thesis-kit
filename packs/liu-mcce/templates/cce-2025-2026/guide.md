@@ -62,7 +62,7 @@ The sample text in Chapters 1 and 3 uses the styles "PhD Normal" and "Normal". T
 - **Never type a heading number.** "Chapter 1.", "1.1." and so on come from the style's numbering.
 - **Write headings in title case,** with capitals for the principal words and lower case for prepositions, articles and conjunctions unless one is the first word. Heading 1 and 2 show in capitals by themselves; the table of contents shows the heading as typed. Never type a heading in capitals.
 - **Never fake a heading** with bold Body text. Anything that should appear in the table of contents uses a Heading style.
-- **Fixed titles:** Introduction; Problem Statement; Background; Related Work/Literature Review; Non-Technical Aspects (sections: Introduction, Economical/Financial, Project Management, Ethical and Social, Environmental and Sustainability, Standards); Project Specifications and System Design; Implementation and Results (sections: Implementation, Results and Evaluation); Conclusion and Future Work. The template says the number of sections, their names and the number of levels depend on the report and its authors, always within the heading levels above.
+- **Fixed titles:** Introduction; Problem Statement; Background; Related Work/Literature Review; Non-Technical Aspects (sections: Introduction, Economical/Financial, Project Management, Ethical and Social, Environmental and Sustainability, Standards); Project Specifications and System Design; Implementation and Results (sections: Implementation, Results and Evaluation); Conclusion and Future Work. The kit keeps these titles. The template itself says that the number of chapters, the chapter and section names and the number of levels depend on the report and its authors, always within the heading levels above: a report that already uses other titles may keep them if the supervisor agrees.
 - **Appendices:** the template's "Appendix A" title is a Heading 1 set to appendix numbering, and "Appendix B" is a Heading 5; their sections use Heading 6–8.
 - **Front-matter titles** (Dedication, Acknowledgements, Abstract, Table of Contents, List of Figures, List of Tables, List of Symbols and Abbreviations) and **References** use Subtitle. They are already in place; do not retype them.
 
@@ -70,6 +70,7 @@ The sample text in Chapters 1 and 3 uses the styles "PhD Normal" and "Normal". T
 
 **Title page.** Replace the highlighted placeholders and remove nothing else: the title, the two name lines ("First_Name Middle_Initial. Last_Name, ID"), the location, the degree line and the semester (format "Spring 2021 - 2022").
 - The grey line under the title is guidance: a good title is short and descriptive and shows the most distinct features of the work. Delete that line once the title is written.
+- `word.py title-page` fills the placeholders and lists the open ones. A title or a degree of two lines pushes the last row of the "Approved By" table onto the next page: shorten the title, or start the table on a page of its own if the supervisor agrees (`--approval-own-page`).
 - If the two students are from two disciplines, both degree lines are shown (the template's Chapter 1 shows an example). Otherwise there is one.
 - **"Approved By" table:** a master thesis keeps the supervisor row and the two committee member rows. The template says to delete the last two rows only for a senior project.
 
@@ -87,6 +88,8 @@ The sample text in Chapters 1 and 3 uses the styles "PhD Normal" and "Normal". T
 
 ## 5. Chapters: what the template asks for in each
 
+`kit.py checklist --chapter N` prints the same points one by one, to go through a chapter with.
+
 **Chapter 1, Introduction.** Tell the reader what the project is about without assuming special knowledge, and make them want to read on. It normally includes:
 - the history of the domain and the work already done in it;
 - the problem statement, with the disadvantages of existing solutions that led to the objective;
@@ -101,32 +104,34 @@ For a research project, it also states the research objectives, defines the key 
 **Chapter 4, Related Work / Literature Review.** A critical appraisal, not a summary:
 - ask "so what?" of each section and statement;
 - organise it by subject, one section per subject, in a logical order;
+- describe here, or in the analysis, the methods the results will later be compared with;
 - for each subject, introduce it briefly, state the arguments from the references, give a critical appraisal (the most important part), and cite the references;
 - compare the thesis's work with closely related work on (1) the problem, (2) the approach, (3) the results and possibly (4) the methodology, weighing advantages and disadvantages objectively.
 
-**Chapter 5, Non-Technical Aspects.** The six fixed sections:
+**Chapter 5, Non-Technical Aspects.** Every master thesis must cover these aspects. The template calls its six sections "recommended": they can form this chapter, or be embedded in the other chapters. The kit keeps the chapter:
 - **5.1 Introduction.**
-- **5.2 Economical/Financial:** a cost-benefit analysis, a bill of materials with estimated costs, the estimated labour effort in hours or days, and the tangible and intangible benefits.
+- **5.2 Economical/Financial:** a cost-benefit analysis that justifies the project, a bill of materials (parts, components, tools) with estimated costs, the estimated labour effort in hours or days, and the benefits, both tangible (savings, reductions) and intangible (stress, comfort, satisfaction).
 - **5.3 Project Management:** scope, stakeholders, risks, schedule and milestones, using suitable tools and artifacts.
-- **5.4 Ethical and Social:** integrity, honesty, fairness, confidentiality, social responsibility, the common good and similar; compare the project's intent with its impact.
-- **5.5 Environmental and Sustainability:** the effect on the environment and sustainability, such as waste, pollution and energy use.
-- **5.6 Standards:** the relevant engineering standards and constraints (for example ISO, IEC, ANSI, NIST).
+- **5.4 Ethical and Social:** integrity, honesty, prudence, fairness, respect, conflict of interest, social responsibility, equity, confidentiality, informed consent and the common good, each where it applies; what deploying the project could do to the community it is meant for; and the project's intent compared with its impact.
+- **5.5 Environmental and Sustainability:** the effect on the community's environment and on sustainability: less waste and pollution, saving and renewing energy, natural resources, and the community's health, safety and welfare.
+- **5.6 Standards:** assess the solution against the relevant engineering standards and the constraints that apply (for example from ISO, ASTM, ANSI, NIST or IEC). Standards can cover materials, lab and safety procedures, design methods, manufacturing, and testing and evaluation.
 
 **Chapter 6, Project Specifications and System Design.**
 - Specifications say what the system must do (use cases). The design gives the top-level picture of how it does it, and the constraints that guide decisions.
 - Describe it from several viewpoints. For software: the business model, the user interface, dynamic behaviour, data flow, data types, algorithms, and the static architecture (modules).
 - Start from the requirements, then the static architecture and modules, then the other viewpoints. Leave out code details.
 - Use diagrams extensively (UML, entity-relationship, state charts).
-- Justify the design: constraints, alternatives, and the reasons for each choice.
+- Justify the design: constraints, alternatives, and the reasons for each choice, related to the project's aims and to what the Background chapter said.
+- Describe the final design, and also earlier states of it when there is a good reason to.
 - A preliminary design in Part A; developed in more detail in Part B (P3, P4).
 
 **Chapter 7, Implementation and Results** (Part B).
-- **7.1 Implementation:** the system at a finer level, down to code, but only the pieces of code that are critical, of special interest, or non-standard. Full code goes in an appendix or separately. Describe the problems met and how they were handled.
-- **7.2 Results and Evaluation:** how far the goals were reached, with facts, tables and plots; compare new ideas with existing ones; explain the reasoning behind the tests and experiments; summarise them; evaluate strengths and weaknesses critically; and appraise the project as a whole, including the choice of method.
+- **7.1 Implementation:** the system at a finer level, down to code, but only the pieces of code that are critical, of special interest, or non-standard. The complete source code goes in an appendix or is handed in separately. Name the unforeseen problems (existing software that is complex or badly documented, missing supporting software, aims that were too ambitious) and how far each was overcome.
+- **7.2 Results and Evaluation:** how far the goals were reached, with facts, tables and plots that are commented on; compare new ideas with existing ones, and say why the comparison is sound; explain the reasoning behind each test and what it shows; summarise all critical tests; say how confident you are in what was produced and which tests would raise that confidence; evaluate strengths and weaknesses critically (ideas for improvement go to Future Work); and appraise the project as a whole, including the methodology and the programming language.
 
-**Chapter 8, Conclusion and Future Work** (Part B). Short. A summary of the aims and a restatement of the main results, with no new material. Honest and objective. End with what was not covered for lack of time or resources, and suggestions for further work that someone else could start from.
+**Chapter 8, Conclusion and Future Work** (Part B). Short. A summary of the aims and a restatement of the main results, with the authors' opinions based on them and no new material. Honest and objective. End with what was not covered for lack of time or resources, and suggestions for further work that someone else could start from.
 
-**Appendices.** Full code, long tables and other supporting material. The template's appendix captions are **not reliable**: its Appendix A table caption looks up the Heading 5 appendix title and turns into "Table B.1." after F9, and its figure caption looks up Heading 1, which would show the wrong letter in Appendix B. Decide with the supervisor how to caption appendix figures and tables before copying them. The kit's engine does not place appendices in version 0.1.
+**Appendices.** Full code, long tables and other supporting material. The template says to caption appendix figures and tables by copying its own appendix samples. Those samples are **not reliable**: its Appendix A table caption looks up the Heading 5 appendix title and turns into "Table B.1." after F9, and its figure caption looks up Heading 1, which would show the wrong letter in Appendix B. Decide with the supervisor how to caption appendix figures and tables before copying them. The kit's engine does not place appendices.
 
 **References (T12).** IEEE numeric style, one entry per source, as in the template's four samples. The kit uses the template's own way: each entry is a `references` paragraph holding the IEEE text generated from the workspace's BibTeX file, with a bookmark `ref_<bibkey>`; each citation in the text is a cross-reference to that bookmark's paragraph number ("Paragraph number (no context)", field `REF ref_<key> \n \h`). A sync step orders the list by first citation and drops uncited entries, then F9 renumbers every citation.
 
