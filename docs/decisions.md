@@ -416,7 +416,7 @@ Reason: a wrong link is worse than a typed number, because it looks checked. An 
 
 ## D67. Edits are written down, agreed, and applied all or none (2026-12-23)
 
-Changes to a chapter in the report are written in a YAML file in `drafts/edits/`, each with the note it answers. `word.py revise` finds each text exactly once, shows the before and after, changes only the words that differ, and saves only if every edited paragraph reads as asked and no other paragraph changed. It leaves a before-and-after table in `log/checks/`.
+Changes to a chapter in the report are written in a YAML file in `drafts/edits/`, each with the note it answers. `word.py revise` finds each text exactly once, shows the before and after, changes only the words that differ, and saves only if every edited paragraph reads as asked and no other paragraph changed. It leaves a before-and-after table in `log/checks/`. A `delete` removes whole paragraphs, so it is refused when its words are only a part of one, unless the edit says that the whole paragraph goes.
 
 Reason: once a chapter is in Word, Word is its master, so placing a draft again would lose comments and later changes. A file of edits can be read before it is applied, and the table shows the supervisor how each note was answered.
 

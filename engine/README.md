@@ -135,6 +135,7 @@ It also prints which chapter refers to which, for a review by eye. It changes no
 - Read text with field codes (`TextRetrievalMode.IncludeFieldCodes`) when comparing, so updating fields does not change the result.
 - A new paragraph can inherit a placeholder's highlight, and after a heading Word starts a Normal paragraph: both are reset.
 - A heading's `_Ref` bookmark starts at the heading's first character: insert before deleting, never the other way round.
+- A cross-reference finds its caption or heading by a hidden bookmark that starts with it. A paragraph put in right before stretches that bookmark, and the reference then shows the new text: `edits.bookmarks_kept` puts the bookmark back on its own words.
 - Smart Cut and Paste deletes a space next to a deleted field: it is off in our instance while citation groups are re-inserted.
 - Bookmark names compare without case.
 

@@ -18,8 +18,13 @@ YAML file, read by the students first, then applied together:
 
       - a bullet
       ### 3.1.2 A New Section
-  - delete: Older datasets are smaller.             # the paragraph that holds this text
-    to: This sentence starts the last one to go.     # optional: every paragraph up to this one
+  - find: This sentence is not needed.               # only these words go; the paragraph stays
+    with:
+  - delete: Older datasets are smaller.             # the whole paragraph, by its whole text
+  - delete: A long paragraph starts                  # or by some of its words, if the file says so
+    whole paragraph: yes
+  - delete: The first of several starts so
+    to: The last one to go starts so                 # every paragraph from the first to this one
   - style: Machine Learning         # the paragraph that holds this text
     as: heading 2                   # body, bullet, heading 2..4, figure
   - picture: Figure 3-1             # the figure with this number gets a new picture, same width
@@ -51,6 +56,7 @@ import datetime as dt
 import difflib
 import json
 import re
+from contextlib import contextmanager
 from pathlib import Path
 
 import yaml
@@ -63,7 +69,7 @@ import wordlib as wl
 KINDS = {"find": {"with"}, "insert after": {"text"}, "insert before": {"text"}, "delete": set(),
          "style": {"as"}, "picture": {"file"}, "done": set()}
 COMMON = {"id", "why", "in"}
-OPTIONAL = {"delete": {"to"}, "find": {"with"}}
+OPTIONAL = {"delete": {"to", "whole paragraph"}, "find": {"with"}}
 STYLES = ("body", "bullet", "heading 2", "heading 3", "heading 4", "figure")
 COMMENT_ID = re.compile(r"\bC(\d+)\b")
 
@@ -261,14 +267,39 @@ def in_section(outline: docmap.Outline, line: docmap.Line, where: str) -> bool:
     return num == want or num.startswith(want + ".") or h.shown.lower() == want.lower()
 
 
+def without(line: docmap.Line, a: int, b: int) -> tuple[int, int]:
+    """The words between two offsets with one space beside them, so that taking them out
+    leaves no double space and none at the paragraph's end."""
+    if a and line.text[a - 1] == " " and line.owner[a - 1] < 0:
+        return a - 1, b
+    if b < len(line.text) and line.text[b] == " " and line.owner[b] < 0:
+        return a, b + 1
+    return a, b
+
+
+def is_whole(line: docmap.Line, a: int, b: int) -> bool:
+    """Do two offsets hold the whole paragraph, apart from marks and spaces at its ends?"""
+    return not re.search(r"\w", line.text[:a] + line.text[b:])
+
+
 def locate(lines: list[docmap.Line], outline: docmap.Outline, text: str, where: str | None,
-           generated: set[str]) -> tuple[docmap.Line, int, int]:
-    """The one place a text occurs. The contents and the lists are never looked at."""
+           generated: set[str], paragraph: bool = False) -> tuple[docmap.Line, int, int]:
+    """The one place a text occurs. The contents and the lists are never looked at. With
+    `paragraph` (the edit is about a paragraph, not about words), a paragraph whose whole
+    text it is, such as a heading, comes before the ones that only hold it, in capitals or
+    not. The reference list counts only when the text is nowhere else."""
     pool = [ln for ln in lines if ln.style not in generated and (where is None or in_section(outline, ln, where))]
     if where is not None and not pool:
         raise EditError(f"no chapter or section {where!r}")
+    refs_at = outline.references.start if outline.references is not None else None
+    if paragraph:
+        whole = [(ln, a, b) for ln in pool for a, b in ln.find(text, True) if is_whole(ln, a, b)]
+        if len(whole) == 1:
+            return whole[0]
     for ignore in (False, True):
         hits = [(ln, a, b) for ln in pool for a, b in ln.find(text, ignore)]
+        if len(hits) > 1 and refs_at is not None:
+            hits = [h for h in hits if h[0].start < refs_at] or hits
         if len(hits) == 1:
             return hits[0]
         if hits:
@@ -336,6 +367,36 @@ def _apply_change(proj, doc, line: docmap.Line, a: int, b: int, put: str, tok, x
     end = place_draft.fill_at(proj, doc, at, segs, xrefs)
     if end > at:
         doc.Range(at, end).HighlightColorIndex = wl.wdNoHighlight
+
+
+@contextmanager
+def bookmarks_kept(doc, start: int):
+    """Keep the bookmarks that begin at this position on their own words while paragraphs are
+    put in before them. A cross-reference finds its caption or heading by such a bookmark, and
+    Word would stretch it over the new text, so that the reference would show that text."""
+    if start >= doc.Content.End:
+        yield
+        return
+    p = doc.Range(start, start).Paragraphs(1).Range
+    marks = p.Bookmarks
+    marks.ShowHidden = True
+    kept = [(b.Name, b.End - start) for b in marks if b.Start == start]
+    rest = doc.Content.End - start                 # what follows does not change, so it is the same distance
+    yield                                          # from the document's end afterwards
+    now = doc.Content.End - rest
+    for name, length in kept:
+        doc.Bookmarks.Add(name, doc.Range(now, now + length))
+
+
+def _insert(proj, parts, doc, at: int, blocks: list[dict], xrefs: list, folder: Path) -> None:
+    """Put blocks after paragraph `at`. Word leaves an empty paragraph after a new table; when
+    the table comes last and text follows, it goes."""
+    import place_draft
+    last = place_draft.insert_blocks(proj, parts, doc, at, blocks, xrefs, folder)
+    if blocks[-1]["kind"] == "table" and last < doc.Paragraphs.Count:
+        p = doc.Paragraphs(last)
+        if not wl.para_text(p).strip() and not doc.Paragraphs(last + 1).Range.Information(wl.wdWithInTable):
+            p.Range.Delete()
 
 
 def _ends_with_break(doc, r) -> bool:
@@ -439,7 +500,8 @@ def prepare(proj, doc, edits: list[dict], base: Path) -> tuple[list[docmap.Line]
                 x["path"] = place_draft.figure_path(proj, base, e["file"])
                 todo.append(x)
                 continue
-            ln, a, b = locate(lines, outline, now_shown(e[e["kind"]]), e.get("in"), st.generated)
+            ln, a, b = locate(lines, outline, now_shown(e[e["kind"]]), e.get("in"), st.generated,
+                              paragraph=e["kind"] != "find")
             x.update(line=ln, a=a, b=b)
             if outline.references is not None and ln.start > outline.references.start and ln.style == st.reference:
                 raise EditError("the reference list is written from the bib: correct the entry there, then "
@@ -448,6 +510,9 @@ def prepare(proj, doc, edits: list[dict], base: Path) -> tuple[list[docmap.Line]
                 if not ln.exact:
                     raise EditError(f"para {ln.index} holds something Word counts differently (an equation?); "
                                     "change it in Word by hand")
+                if not e.get("with"):
+                    a, b = without(ln, a, b)
+                    x.update(a=a, b=b)
                 x["changes"] = changes(ln, a, b, place_draft.typographic(e.get("with", "")), by_bm)
                 for p, q, put in x["changes"]:
                     new_typed = [c for c in docmap.typed_citations(docmap.build_line(
@@ -481,8 +546,14 @@ def prepare(proj, doc, edits: list[dict], base: Path) -> tuple[list[docmap.Line]
                         place_draft.figure_path(proj, base, blk["file"])
             elif e["kind"] == "delete":
                 x["last"] = ln
+                if not e.get("to") and not is_whole(ln, a, b) and str(e.get("whole paragraph")).lower() not in (
+                        "yes", "true"):
+                    raise EditError(f"these words are only a part of para {ln.index} ({ln.shown[:60]!r}...). To take out "
+                                    "only them, use `find:` with an empty `with:`. To delete the whole paragraph, add "
+                                    "`whole paragraph: yes`")
                 if e.get("to"):
-                    x["last"], _, _ = locate(lines, outline, now_shown(e["to"]), e.get("in"), st.generated)
+                    x["last"], _, _ = locate(lines, outline, now_shown(e["to"]), e.get("in"), st.generated,
+                                             paragraph=True)
                     if x["last"].index < ln.index:
                         raise EditError("`to` comes before the first paragraph to delete")
                 if ln.table or x["last"].table:
@@ -602,15 +673,17 @@ def revise(proj, path: Path, file: Path, visible: bool, dry: bool, out: Path | N
                     count = doc.Paragraphs.Count
                     at = ln.index
                     if x["kind"] == "insert before":
-                        doc.Paragraphs(at).Range.InsertParagraphBefore()
-                        place_draft.set_style(doc.Paragraphs(at), st.body)
-                        place_draft.insert_blocks(proj, parts, doc, at, x["blocks"], xrefs, file.parent)
-                        doc.Paragraphs(at).Range.Delete()
+                        with bookmarks_kept(doc, doc.Paragraphs(at).Range.Start):
+                            doc.Paragraphs(at).Range.InsertParagraphBefore()
+                            place_draft.set_style(doc.Paragraphs(at), st.body)
+                            _insert(proj, parts, doc, at, x["blocks"], xrefs, file.parent)
+                            doc.Paragraphs(at).Range.Delete()
                         x["count"] = doc.Paragraphs.Count - count
                         before_[at] = before_.get(at, 0) + x["count"]
                     else:
                         _break_before(doc, ln, normal)
-                        place_draft.insert_blocks(proj, parts, doc, at, x["blocks"], xrefs, file.parent)
+                        with bookmarks_kept(doc, doc.Paragraphs(at).Range.End):
+                            _insert(proj, parts, doc, at, x["blocks"], xrefs, file.parent)
                         x["count"] = doc.Paragraphs.Count - count
                         after_[at] = after_.get(at, 0) + x["count"]
             if parts is not None:

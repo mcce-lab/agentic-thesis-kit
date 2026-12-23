@@ -71,7 +71,9 @@ Write the agreed edits in one file per round, `drafts/edits/YYYY-MM-DD-NAME.yaml
     A new paragraph in the draft format, as [XREF: Figure 3-1] shows.
 
     ### 3.1.2 A New Section
-- delete: Our work is better than all previous works.
+- find: Our work is better than all previous works.
+  with:                           # nothing: only these words go
+- delete: The whole text of a paragraph that is not needed.
 - style: Machine Learning
   as: heading 2                   # body, bullet, heading 2, heading 3, heading 4, figure
 - picture: Figure 3-1             # a new picture, at the same width
@@ -80,7 +82,7 @@ Write the agreed edits in one file per round, `drafts/edits/YYYY-MM-DD-NAME.yaml
   why: the title stays; the template fixes it
 ```
 
-Write each text as it is, without quotes, even when it holds a colon or a bracket; a `#` comment needs two spaces before it. `insert before` works like `insert after`; `delete` takes `to:` for the last of several paragraphs. New text follows the `write` skill: from sources, in plain words, every claim checked, never copied. Long new sections are written as a draft with that skill first, then pasted under `text:`.
+Write each text as it is, without quotes, even when it holds a colon or a bracket; a `#` comment needs two spaces before it. `insert before` works like `insert after`; both can name a heading by its whole text; `delete` removes whole paragraphs: it wants the paragraph's whole text, or a few of its words with `whole paragraph: yes`, or `to:` with words of the last one to go. New text follows the `write` skill: from sources, in plain words, every claim checked, never copied. Long new sections are written as a draft with that skill first, then pasted under `text:`.
 
 1. **Read the chapter against what it must hold:** `KIT checklist --chapter N` prints the template's points. Answer each with the students. A point that is missing becomes an edit or a task for them.
 2. `WORD revise FILE.yaml --dry-run`: every edit is found, or refused with the reason (text not found, or found more than once: add `in:` or more words). Show the students the before and after of each.

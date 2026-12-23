@@ -2,6 +2,7 @@
 change that makes a paragraph read as asked."""
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 
@@ -12,6 +13,54 @@ import edits  # noqa: E402
 from test_docmap import line  # noqa: E402
 
 KEYS = {"ref_a2020": "a2020", "ref_b2021": "b2021"}
+
+
+def taken_out(text, words):
+    ln = line(text)
+    a, b = edits.without(ln, text.index(words), text.index(words) + len(words))
+    return text[:a] + text[b:]
+
+
+class TestLocate(unittest.TestCase):
+    OUTLINE = types.SimpleNamespace(where=lambda start: "3.1", references=types.SimpleNamespace(start=5000))
+
+    def find(self, text, *texts, **kw):
+        """The number of the paragraph found; the sixth and later ones are the reference list."""
+        lines = [line(t, start=1000 * i) for i, t in enumerate(texts)]
+        for i, ln in enumerate(lines, 1):
+            ln.index = i
+        return edits.locate(lines, self.OUTLINE, text, None, set(), **kw)[0].index
+
+    def test_text_must_be_found_once(self):
+        self.assertEqual(self.find("b c", "a b c", "d"), 1)
+        for text in ("a", "z"):
+            with self.assertRaises(edits.EditError):
+                self.find(text, "a b", "c a")
+
+    def test_a_paragraph_is_named_by_its_whole_text(self):
+        texts = ("The Problem is old.", "THE PROBLEM", "It states The Problem.")
+        self.assertEqual(self.find("The Problem", *texts, paragraph=True), 2)
+        with self.assertRaises(edits.EditError):
+            self.find("The Problem", *texts)
+
+    def test_the_reference_list_comes_last(self):
+        texts = ("Kitsune learns online.", "b", "c", "d", "e", "Y. Mirsky, Kitsune", "A. Else, Kitsune")
+        self.assertEqual(self.find("Kitsune", *texts), 1)
+        self.assertEqual(self.find("Mirsky", *texts), 6)
+
+
+class TestTakingOut(unittest.TestCase):
+    def test_one_space_goes_with_the_words(self):
+        self.assertEqual(taken_out("One. Two. Three.", "Two."), "One. Three.")
+        self.assertEqual(taken_out("One. Two.", "Two."), "One.")
+        self.assertEqual(taken_out("One. Two.", "One."), "Two.")
+        self.assertEqual(taken_out("a (very) long day", "(very)"), "a long day")
+
+    def test_what_a_whole_paragraph_is(self):
+        ln = line("One. Two.")
+        self.assertTrue(edits.is_whole(ln, 0, 9))
+        self.assertTrue(edits.is_whole(ln, 0, 8))        # only the full stop is missing
+        self.assertFalse(edits.is_whole(ln, 0, 4))
 
 
 def result(ln, new, a=0, b=None):
@@ -36,6 +85,12 @@ class TestLoad(unittest.TestCase):
         self.assertEqual([e["kind"] for e in got], ["find", "insert after", "delete", "style", "done"])
         self.assertEqual(edits.comment_ids(got[0]), [1])
         self.assertEqual(edits.comment_ids(got[4]), [4, 5])
+
+    def test_words_or_a_whole_paragraph_can_go(self):
+        got = self.read("- find: a b\n  with:\n- delete: a b\n  whole paragraph: yes\n- delete: c\n")
+        self.assertEqual([e["kind"] for e in got], ["find", "delete", "delete"])
+        self.assertNotIn("with", got[0])
+        self.assertEqual(got[1]["whole paragraph"].lower(), "yes")
 
     def test_every_problem_at_once(self):
         with self.assertRaises(edits.EditError) as c:
