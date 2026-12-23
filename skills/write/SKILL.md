@@ -7,13 +7,15 @@ description: Write or revise a thesis chapter or section from the students' sour
 
 The kit's folder is `${CLAUDE_PLUGIN_ROOT}`. Run its scripts with `py` on Windows (never `py -I`), `python3` elsewhere. The workspace is the folder with `thesis.yaml`.
 
+A chapter that is already in the report is changed there, with the `revise` skill; its new text still goes through steps 0 to 4 below (`word.py export --chapter N` writes the chapter as Markdown for the checks).
+
 Every section goes through all five steps, in order. Do not skip the edit or the overlap check because a section is short. Work on one chapter at a time; finish and check it before starting the next.
 
 ## 0. Read the rules, every time
 
 Read these before writing, and follow them over anything in this skill that disagrees:
 1. `thesis.yaml`: the pack, the template, the part.
-2. The template guide, `packs/<pack>/templates/<template>/guide.md` in the kit: its section for this chapter says what the chapter must contain and what the template's sample text asks for.
+2. The template guide, `packs/<pack>/templates/<template>/guide.md` in the kit: its section for this chapter says what the chapter must contain and what the template's sample text asks for. `py "${CLAUDE_PLUGIN_ROOT}/engine/kit.py" checklist --chapter N` prints the same points one by one.
 3. The pack's `rules.md`: the program's rules.
 4. The supervisor's and the students' rules for writing: `py "${CLAUDE_PLUGIN_ROOT}/engine/supervisor.py" rules --for write`. It prints the active rules from `rules/supervisor.md` and `rules/project.md` that apply to writing, and how each is checked. Follow every one, and say in your report to the students which ones the draft follows. A rule that would change the template: stop and ask.
 5. `drafts/README.md`: the draft format the report skill reads.
@@ -92,6 +94,7 @@ Rewriting only to break up a match does not fix copying; a close paraphrase stil
 
 ## 5. Hand over
 
+- Go through the chapter's checklist (`kit.py checklist --chapter N`) and tell the students which points it answers, where, and which it does not.
 - Add a dated line to the draft's `## Changes` and to `log/CHANGELOG.md`.
 - Check that every `[@key]` is in the bib: `py "${CLAUDE_PLUGIN_ROOT}/engine/word.py" place drafts/chN_<name>.md --chapter N --dry-run` lists the blocks and any key missing from the bib (it needs no Word).
 - Tell the students what is unverified and what needs `[AUTHORS: ...]` input, then offer the `report` skill to place the chapter in Word.

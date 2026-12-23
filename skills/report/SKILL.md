@@ -13,7 +13,7 @@ The kit's folder is `${CLAUDE_PLUGIN_ROOT}`; the engine is `py "${CLAUDE_PLUGIN_
 2. **The template never changes.** `report/template/` and `report/versions/` are read-only. If `check-template` reports a change, stop everything and tell the students.
 3. **Test copy first.** Every change to `report/thesis.docx` is tried on a test copy, checked and shown to the students before it is made on the report.
 4. **Close the report in Word first.** If a command reports a lock file, ask the students to close the document, then run it again. Never delete a lock file while Word has the document open.
-5. **A placed chapter belongs to Word.** Placing a draft replaces a chapter only while it still holds the template's sample text. Later changes are made with the commands below, or by the students in Word.
+5. **A placed chapter belongs to Word.** Placing a draft replaces a chapter only while it still holds the template's sample text. Later changes, and a report the students wrote before they had the kit, are the `revise` skill's work: edits found, checked and applied in place, or changes the students make in Word.
 
 ## Place a chapter
 
@@ -36,6 +36,11 @@ Before anything: run `py "${CLAUDE_PLUGIN_ROOT}/engine/supervisor.py" rules --fo
 |---|---|
 | Is the template unchanged? | `WORD check-template` |
 | A report the supervisor sent back: its comments and tracked changes (read-only) | `WORD comments PATH --out .cache/comments.md`; then the `supervisor` skill records them |
+| Change text, add or delete paragraphs, change a figure in a chapter already in the report | the `revise` skill: `WORD revise EDITS.yaml [PATH] [--dry-run]` |
+| Typed citations, captions or numbers the check reports | the `revise` skill, section 4: `WORD references`, `LIT match`, `WORD link` |
+| The title page: fill the placeholders, or list the open ones | `WORD title-page [PATH] [--set ID="TEXT"] [--dry-run]` |
+| What changed between two versions | `WORD compare OLD [NEW] [--marked OUT.docx]` |
+| What the template asks of a chapter, point by point | `py "${CLAUDE_PLUGIN_ROOT}/engine/kit.py" checklist --chapter N` |
 | Audit only, or link check only | `WORD audit [PATH] [--out FILE]`, `WORD xrefs [PATH] [--out FILE]` |
 | Find a paragraph's number | `WORD find "TEXT" [PATH] [--how exact\|startswith\|contains]` |
 | Replace one paragraph's text, keeping its style | `WORD replace --index N --expect "OLD TEXT" --text "NEW TEXT" [PATH]` |

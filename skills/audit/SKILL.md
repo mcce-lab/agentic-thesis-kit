@@ -82,7 +82,7 @@ It lists the included sources by year and kind, the works that several included 
 
 ## 6. The report's references and citations
 
-This check reads the report itself, through Word and read-only (decision D59), so it needs Windows and desktop Word. It checks what the students' readers will see: every entry in the report's reference list and every citation in its text, tables and captions.
+This check reads the report itself, through Word and read-only (decision D59), so it needs Windows and desktop Word. It follows only citations made by Word's own cross-references: if it reports citations typed by hand or made by a reference manager, make them live first (the `revise` skill, section 4). It checks what the students' readers will see: every entry in the report's reference list and every citation in its text, tables and captions.
 
 ```
 py "${CLAUDE_PLUGIN_ROOT}/engine/refcheck.py" run --hidden

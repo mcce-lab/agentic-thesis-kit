@@ -35,7 +35,7 @@ Then ask which path this is: **after an exchange** (section 1) or **before one**
 | A photo of handwritten notes | transcribe it, show the transcription, and ask the students to correct it before using it |
 | A voice message | the kit has no speech-to-text: ask for their transcript or summary, and say in the record that the notes are a summary |
 | An email or a chat message | read the text they paste or the file they give |
-| A Word file with comments or tracked changes | `WORD comments PATH --out .cache/comments.md`: every comment and tracked change with its heading and page, read through Word; nothing is accepted or changed |
+| A Word file with comments or tracked changes | `WORD comments PATH --out .cache/comments.md`: every comment (`C1`, `C2`, ...) and tracked change (`T1`, `T2`, ...) with its heading and page, read through Word; nothing is accepted or changed. Keep these IDs in the record: the `revise` skill answers each note by its ID |
 | A marked-up PDF | read it; list each mark with its page |
 
 Ask what is missing: the date, the channel, who took part, which snapshot was reviewed (its version from `report/VERSIONS.md`).
@@ -69,15 +69,17 @@ Then write the mark at the end of each point in the record: `→ S7`, `→ Q3`, 
 
 1. `SUP check`. Fix what it lists (a missing field, a mark with no rule, a setting that does not match after the students agreed) until it ends with `RESULT: PASS`. A note about a rule whose source is not a record is fine for rules written before the kit kept records.
 2. Tell the students, in a short message: the record's file, the rules added or changed (with the skills they apply to), the settings changed, the questions opened or answered, the actions with their dates, and any point you were not sure about.
-3. If the exchange changes what is next (a chapter approved, a rewrite asked for), suggest it, and suggest a `stage:` change in `thesis.yaml` only if a stage is done. Change it only after they say yes, with a line in `log/CHANGELOG.md`.
+3. Notes that ask for changes to a chapter already in the report are answered with the `revise` skill, which ends in a before-and-after table to send back.
+4. If the exchange changes what is next (a chapter approved, a rewrite asked for), suggest it, and suggest a `stage:` change in `thesis.yaml` only if a stage is done. Change it only after they say yes, with a line in `log/CHANGELOG.md`.
 
 ## 2. Before an exchange
 
 1. **What changed since the last exchange:** the newest record's date, then `py "${CLAUDE_PLUGIN_ROOT}/engine/kit.py" progress` (this week) and, if the last exchange was earlier, `--week` for the weeks in between. Or the newest summary in `log/progress/` (the `progress` skill writes one).
 2. **What is open:** `SUP open`: the questions and the actions not done. Ask the students which questions to raise, and whether any new ones should be added (`SUP question add`).
 3. **What to send, if anything:** a snapshot of the report and its PDF, made with the `report` skill (`WORD snapshot`, then `WORD pdf`). Name it by its version and SHA-256 from `report/VERSIONS.md`. The snapshot itself is never edited. Before it is sent, check its references and citations with the `audit` skill's check 6 (`py "${CLAUDE_PLUGIN_ROOT}/engine/refcheck.py" run report/versions/FILE.docx --hidden`), and tell the students what still needs attention.
-4. **A draft message,** short and polite, in the students' voice: what they send, what changed since the last exchange, the questions, numbered. Show it; the students edit it and send it themselves.
-5. **After they say it went:** a `sent` record (`SUP new "TITLE" --channel sent --date ... --reviewed "v05, sha256 ..."`), with what was sent, to whom, by which channel, and the questions as points ending in `→ Q1` and so on. Then `SUP question asked Q1 RECORD-NAME` for each question asked, and `SUP check`.
+4. **What changed in the report,** if they saw an earlier version: the before-and-after table of the last round of edits (`log/checks/<date>-edits-<name>.md`), or `WORD compare report/versions/OLD.docx --marked .cache/changes.docx`, a copy with every difference as a tracked change.
+5. **A draft message,** short and polite, in the students' voice: what they send, what changed since the last exchange, the questions, numbered. Show it; the students edit it and send it themselves.
+6. **After they say it went:** a `sent` record (`SUP new "TITLE" --channel sent --date ... --reviewed "v05, sha256 ..."`), with what was sent, to whom, by which channel, and the questions as points ending in `→ Q1` and so on. Then `SUP question asked Q1 RECORD-NAME` for each question asked, and `SUP check`.
 
 ## What the checks cannot judge
 
