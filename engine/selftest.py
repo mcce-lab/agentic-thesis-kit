@@ -671,15 +671,22 @@ def t14_edits(proj, visible):
 - insert after: This chapter gives the background.
   text: A second new paragraph.
 - delete: An older remark that nobody needs.
+- find: Our work is better than all previous works.
+  with:
 - done: C1
 """, encoding="utf-8")
+    part = work / "edits-part.yaml"
+    part.write_text("- delete: Our work is better than all previous works.\n", encoding="utf-8")
+    h2 = wl.sha256(c)
+    check("edits: one sentence is not enough to delete its paragraph",
+          refused(lambda: edits.revise(proj, c, part, visible, False)) and wl.sha256(c) == h2)
     code = edits.revise(proj, c, f, visible, False, work / "edits-table.md")
     with wl.WordSession(proj, visible=visible) as ws:
         doc = ws.open(c, read_only=True)
         texts = [wl.para_text(p) for p in doc.Paragraphs]
         resolved = wl.is_resolved(doc.Comments(1))
     check("edits: a wording, a citation, new paragraphs and a deletion are applied", code == 0
-          and any(t.startswith("The method is fast enough") for t in texts)
+          and any(re.search(r"^The method is fast enough .*\[\d\]\.$", t) for t in texts)
           and any(re.search(r"Attacks grow each year \[\d\]\.$", t) for t in texts)
           and "A new paragraph refers to Chapter 1." in texts
           and "a new bullet" in texts and "A second new paragraph." in texts
@@ -707,6 +714,27 @@ def t14_edits(proj, visible):
             found = [x["index"] for x in left.values()]
         check("title page: a field is filled, and every other placeholder is found",
               left[ids[0]]["index"] is None and all(found[1:]), str(left))
+    f.write_text("""- insert after: Figure 3-1. A home network.
+  text: A paragraph between two captions.
+- insert before: Detection
+  text: |
+    [TABLE 3-9: caption=A second table | widths=50,50]
+    | One | Two |
+    |---|---|
+    | first | second |
+    [/TABLE]
+""", encoding="utf-8")
+    code = edits.revise(proj, c, f, visible, False, work / "edits-table-2.md")
+    with wl.WordSession(proj, visible=visible) as ws:
+        doc = ws.open(c, read_only=True)
+        marks = [re.sub(r"\s+", " ", wl.para_text(p).replace("\x1e", "-")).strip() for p in doc.Paragraphs]
+    at = max((i for i, t in enumerate(marks) if t.lower() == "detection"), default=0)
+    check("edits: text put in before a caption or a heading takes no cross-reference with it", code == 0
+          and any(re.fullmatch(r"A home network connects many cheap devices \[\d\]\. Figure 3-1 shows one, and "
+                               r"Table 3\.1 lists the methods\.", t) for t in marks)
+          and "Table 3.2. A second table" in marks, " / ".join(t for t in marks if "Table 3" in t or "Figure 3" in t))
+    check("edits: a table put in before a heading leaves no empty line", marks[at - 2] == "second",   # then its row's end
+          " / ".join(marks[max(0, at - 4):at + 1]))
 
 
 TESTS_IN_ORDER = [t1_guards, t2_replace, t3_update, t4_pdf, t5_audit_clean, t6_audit_broken, t7_cite, t8_sort,
