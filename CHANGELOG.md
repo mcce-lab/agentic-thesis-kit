@@ -4,6 +4,45 @@ All notable changes to this project are listed here, newest first. The format fo
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-23
+
+A report the students already have can now be taken in, brought in line with the template and revised in place, and the pack holds every rule the template's own text gives.
+
+### Added
+
+- The `revise` skill (2026-12-23, D63–D69): for students who bring a Word report written without the kit, and for every note on a chapter already in the report. It says what state the report is in, records the supervisor's notes, settles tracked changes with the students, sets the template's styles, makes typed citations, captions and numbers live, answers the notes with agreed edits, and ends in a before-and-after table to send back. A report that is not built on the template is written out as drafts and placed in a fresh copy of it.
+- `word.py intake` (2026-12-23, D63): reads a report, read-only, and says whether it is built on the template, which chapters are written, partly written or not started, what was typed by hand that Word should make, the reference entries and which are never cited, the comments and tracked changes, the open title-page fields, and what to do about it, in order. Written to `log/checks/`.
+- `word.py adopt` (2026-12-23, D63): keeps the students' file as a read-only snapshot and makes a copy the workspace's report. It refuses to replace a report that holds work unless told to, and then takes a snapshot of it first. `--keep-only` keeps the snapshot and nothing else.
+- `word.py settle` (2026-12-23, D64): accepts or rejects tracked changes by ID, marks comments as resolved, and deletes comments. `word.py comments` now gives each comment and change an ID (`C1`, `T1`), says which comments are resolved, and reads the workspace's report when no file is named.
+- `word.py tidy` (2026-12-23, D65): gives the students' own paragraphs the template's styles and takes off fonts, sizes, colours and alignment set by hand, keeping bold, italic, superscript and subscript. The text must read the same afterwards, or nothing is saved.
+- `word.py references`, `lit.py match` and `word.py link` (2026-12-23, D66): the first lists the report's reference entries in `sources/report-references.yaml`; the second finds each one's registered record and adds the sure ones to the bib; the third turns typed captions, citations and figure, table, section and chapter numbers into ones Word makes, and writes the reference list from the bib. Every paragraph must read as before apart from its numbers, or nothing is saved. Every paragraph must also cite the same sources as before, and no citation may keep an old number while the list is numbered anew. Numbers typed in footnotes and text boxes are listed with their new value, to change by hand. Citations made by Zotero, Mendeley, EndNote or Word are left alone unless the students hand them over (`--unlink-manager`).
+- `word.py revise` (2026-12-23, D67): applies the edits of one YAML file in place: change words, insert or delete paragraphs, give a paragraph a style, replace a figure's picture at the same width, mark a comment as answered. The text is written as it is, without quotes. A sentence never takes its whole paragraph with it unless the edit says so. Each text must be found exactly once; only the words that differ are changed; if anything else changed, nothing is saved. It writes a before-and-after table to `log/checks/`.
+- `word.py export` (2026-12-23, D68): writes chapters out of a report as Markdown drafts with their pictures, citations as `[@key]` and cross-references as `[XREF: ...]`, for the claims check, the overlap check and reading, or to move a report into the template.
+- `word.py compare` (2026-12-23): what changed between two versions of the report, by section, with the words that differ. A number that only moved is not a change, a citation that now names another source is, and typed numbers that became live are only counted. `--marked` also saves a copy with every difference as a tracked change.
+- `word.py title-page` (2026-12-23, D69): fills the title page's placeholders from `thesis.yaml` and `--set`, lists the open ones, and warns when the "Approved By" table runs onto the next page (`--approval-own-page` starts it on its own page, if the supervisor agrees). The placeholders are in the template's profile.
+- `kit.py checklist --chapter N` (2026-12-23, D69): what the template asks of a chapter, point by point, from the profile's new `asks:` lists. The `write` and `revise` skills go through it with the students.
+- The LIU pack (2026-12-23): rules T17–T22 (each chapter covers what the template asks, the non-technical aspects, the code shown in Chapter 7, the conclusion, no instruction text left, the title page), read again from the template's own text; `asks:` for each chapter, the abstract, the abbreviations and the appendices; and what the guide had shortened or left out in Chapters 4 to 8 and the appendices.
+- Unit tests for the text map, the intake, the links, the edits and the comparison (`test_docmap.py`, `test_intake.py`, `test_linker.py`, `test_edits.py`, `test_compare.py`), and two self-test groups: a report written without the kit is taken in, tidied and linked until the audit passes (13), and edited, compared, exported and its title page filled (14).
+
+### Changed
+
+- The audit (2026-12-23) compares the styles' stored definitions first and reads only the styles that differ one property at a time: half a minute instead of several. It also reports open tracked changes, comments left in the file and change tracking left on (section 9), and names `word.py link` when it finds typed numbers.
+- The link check (2026-12-23) reports citations, captions and numbers typed by hand, which it cannot follow. Before, a report with only typed citations could look as if it held the template's samples.
+- The reference check (2026-12-23) says when a report has citations typed by hand or made by a reference manager, whose sentences it cannot see, and what to run first.
+- Rule T7 (2026-12-23) says that the template itself lets authors choose other chapter titles, if the supervisor agrees.
+- The skills `start`, `report`, `write`, `audit`, `supervisor` and `status`, the workspace's brief, `kit.py init`, `update` and `status` (2026-12-23) know the `revise` skill, its folder `drafts/edits/` and its files. `status` says when the report is still the empty template and which round of edits was the last.
+- The audit (2026-12-23) no longer calls Word's own styles changed when a footnote or a web link brings them in for the first time: the template does not define them, so they are only listed. Styles that came with pasted text are violations when something uses them and one warning when nothing does; `word.py tidy` removes the second kind.
+- The audit (2026-12-23) judges a paragraph's font without its equations and footnote marks, which Word gives a look of their own, and reports a superscript or subscript set by hand as something to look at, not as a violation.
+- A file that is locked with a password, restricted from editing, marked as final or recommended as read-only is refused at once (2026-12-23), with the menu that unlocks it. Before, Word could wait for an answer in a window nobody sees.
+- Word commands say why they refuse in one line instead of a Python traceback (2026-12-23).
+- The plugin's version is 0.7.0 (2026-12-23).
+
+### Fixed
+
+- Word took up to 30 seconds to quit after some commands, because Python still held one of its objects (2026-12-23). They are all released first now.
+- A command stopped when an earlier run had left the engine's own working copy of the template locked (2026-12-23). It now uses another name.
+- Titles with a long dash were not matched with their registered record (2026-12-23).
+
 ## [0.6.0] - 2026-12-14
 
 ### Added
