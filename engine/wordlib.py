@@ -16,7 +16,10 @@ from the workspace and the pack, never from this file.
 from __future__ import annotations
 
 import gc
+import os
+import re
 import time
+import zipfile
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -97,13 +100,57 @@ def make_test_copy(proj: Project, name: str, source: Path | None = None) -> Path
         import hashlib
         if hashlib.sha256(data).hexdigest() != proj.profile.sha256:
             raise TemplateChanged("the template does not match its profile's hash; not copying it")
-    dest.write_bytes(data)
+    try:
+        dest.write_bytes(data)
+    except PermissionError:
+        # still open in a Word that an interrupted run left behind: the engine's own
+        # reference copies (their names start with "_") just take another name
+        if not name.startswith("_"):
+            raise
+        dest = dest.with_name(f"{dest.stem}_{os.getpid()}.docx")
+        dest.write_bytes(data)
     return dest
 
 
 def lock_files(folder: Path) -> list[Path]:
     """Word's owner/lock files (~$name.docx) in a folder."""
     return sorted(Path(folder).glob("~$*"))
+
+
+BAD_PASSWORD = {5408, 5273}          # Word's error numbers for a wrong password
+_GENERAL_OPTIONS = "In Word: File > Save As > Browse > Tools > General Options, "
+ASKS = {"password": f"it has a password for changing it. {_GENERAL_OPTIONS}empty 'Password to modify', and save",
+        "recommended": f"it recommends opening it read-only. {_GENERAL_OPTIONS}untick 'Read-only recommended', and save"}
+
+
+def asks_first(path: Path) -> str:
+    """What Word asks before it opens this file: for the 'password' to change it (also when it
+    is opened to be read), or whether to follow the 'recommended' read-only (not when it is).
+    '' for nothing. Read from the file's settings; nothing is written. Word would ask in a
+    window that nobody sees, and wait."""
+    try:
+        with zipfile.ZipFile(path) as z:
+            found = re.search(rb"<w:writeProtection\b[^>]*>", z.read("word/settings.xml"))
+    except (OSError, KeyError, zipfile.BadZipFile):
+        return ""
+    if not found:
+        return ""
+    return "password" if re.search(rb"w:hash(Value)?=", found.group()) else "recommended"
+
+
+def protection(doc) -> str:
+    """What stops a document from being changed, and how the students take it off ('' for nothing)."""
+    asks = asks_first(Path(doc.FullName))
+    if asks:
+        return ASKS[asks]
+    if doc.ProtectionType != -1:                 # wdNoProtection
+        return "its editing is restricted. In Word: Review > Restrict Editing > Stop Protection, and save"
+    try:
+        final = bool(doc.Final)
+    except Exception:  # noqa: BLE001 - an old file format has no such mark
+        final = False
+    return "it is marked as final. In Word: File > Info > Protect Document > Mark as Final (again), and save" \
+        if final else ""
 
 
 def own_lock_files(path: Path) -> list[Path]:
@@ -126,6 +173,17 @@ def _detach(obj) -> None:
             obj.__dict__["_oleobj_"] = None
     except Exception:
         pass
+
+
+def _detach_all(keep) -> None:
+    """Release every Word object that Python still holds (a paragraph in a list, a style
+    in a dict), except `keep`. One of them is enough to keep Word from quitting."""
+    for obj in gc.get_objects():
+        try:
+            if type(obj).__module__.startswith("win32com.") and obj is not keep:
+                _detach(obj)
+        except Exception:  # noqa: BLE001 - an object that cannot be looked at is not ours
+            pass
 
 
 def _word_pids() -> set[int]:
@@ -181,6 +239,7 @@ class WordSession:
                 _detach(doc)
             self._opened.clear()
             gc.collect()  # release unreachable COM objects while this Word still runs
+            _detach_all(keep=self.word)
             try:
                 self.word.Quit(SaveChanges=wdDoNotSaveChanges)
             except Exception:
@@ -193,7 +252,8 @@ class WordSession:
             if self.check:
                 check_template(self.proj)
 
-    def _wait_for_exit(self, timeout: float = 30) -> None:
+    def _wait_for_exit(self, timeout: float = 12) -> None:
+        """Every document is closed by now, so a Word that lingers holds nothing to lose."""
         if self.pid is None:
             return
         end = time.time() + timeout
@@ -226,11 +286,28 @@ class WordSession:
             raise PermissionError(f"{path.name} is read-only (the template or a snapshot); open it with read_only=True")
         if not read_only and own_lock_files(path):
             locks = [p.name for p in own_lock_files(path)]
-            raise RuntimeError(f"lock file {locks} next to {path.name}: is the document open in Word? Close it first.")
-        doc = self.word.Documents.Open(
-            FileName=str(path), ConfirmConversions=False, ReadOnly=read_only,
-            AddToRecentFiles=False, Visible=True,
-        )
+            raise RuntimeError(f"lock file {locks} next to {path.name}: is the document open in Word? Save and close it "
+                               "first. If Word is not running at all, it stopped without cleaning up: delete that lock file.")
+        asks = asks_first(path)
+        if asks == "password" or (asks and not read_only):
+            raise RuntimeError(f"{path.name} cannot be {'read' if read_only else 'changed'}: {ASKS[asks]}")
+        try:
+            # a password that is certainly wrong: Word then refuses a locked file at once, instead
+            # of asking for its password in a window nobody sees; it is ignored for other files
+            doc = self.word.Documents.Open(
+                FileName=str(path), ConfirmConversions=False, ReadOnly=read_only,
+                AddToRecentFiles=False, Visible=True, PasswordDocument="\u2013",
+            )
+        except Exception as e:  # noqa: BLE001 - com_error, whose text depends on Word's language
+            info = getattr(e, "excepinfo", None)
+            if info and (info[5] or 0) & 0xFFFF in BAD_PASSWORD:
+                raise RuntimeError(f"{path.name} is locked with a password. In Word: File > Info > Protect Document > "
+                                   "Encrypt with Password, empty the box, and save") from None
+            raise
+        locked = "" if read_only else protection(doc)
+        if locked:
+            doc.Close(SaveChanges=wdDoNotSaveChanges)
+            raise RuntimeError(f"{path.name} cannot be changed: {locked}")
         if not read_only and doc.ReadOnly:
             doc.Close(SaveChanges=wdDoNotSaveChanges)
             raise RuntimeError(f"Word opened {path.name} read-only (is it open in another window?)")
@@ -239,6 +316,12 @@ class WordSession:
         self._note_pid(doc)
         print(f"[word] opened {path.name} ({'read-only' if read_only else 'editable'})")
         return doc
+
+    def adopt(self, doc) -> None:
+        """Take charge of a document that Word itself made (a comparison's result): it is
+        closed with the others."""
+        self._docs.append(doc)
+        self._opened.append(doc)
 
     def save(self, doc) -> None:
         path = Path(doc.FullName)
@@ -280,6 +363,22 @@ def style_name(p) -> str:
 def para_text(p) -> str:
     """A paragraph's visible text without the paragraph and end-of-cell marks."""
     return p.Range.Text.rstrip("\r\x07")
+
+
+def last_paragraphs_like(doc, text: str):
+    """(index, paragraph) of the paragraphs whose text is `text`, ignoring case, from the end
+    of the document backwards. One call reads the whole text, which is far faster than one
+    call per paragraph; a section break also ends a paragraph, so the count from the end is
+    only a guess, and each hit is checked against the paragraph itself."""
+    texts = [t.lstrip("\x07") for t in doc.Content.Text.split("\r")]
+    if texts and not texts[-1]:
+        texts.pop()
+    n, want = doc.Paragraphs.Count, text.strip().upper()
+    for back, t in enumerate(reversed(texts)):
+        if t.strip().upper() == want and n - back >= 1:
+            p = doc.Paragraphs(n - back)
+            if para_text(p).strip().upper() == want:
+                yield n - back, p
 
 
 def content_range(p):
@@ -355,20 +454,28 @@ def clean(text: str) -> str:
     return " ".join((text or "").replace("\r", " ").replace("\x07", " ").replace("\x0b", " ").split())
 
 
+def is_resolved(comment) -> bool:
+    try:
+        return bool(comment.Done)
+    except Exception:  # noqa: BLE001 - an older file format has no such mark
+        return False
+
+
 def comments_and_changes(doc) -> list[dict]:
-    """Every comment and tracked change, in document order, with its heading and page.
+    """Every comment (C1, C2, ...) and tracked change (T1, T2, ...), in document order,
+    with its heading and page. The numbers are Word's own order of each.
     Reads only: nothing is accepted, rejected or saved."""
     out = []
     for i in range(1, doc.Comments.Count + 1):
         c = doc.Comments(i)
         scope = c.Scope
-        out.append({"kind": "comment", "start": scope.Start, "author": c.Author, "text": clean(c.Range.Text),
+        out.append({"id": f"C{i}", "kind": "comment", "resolved": is_resolved(c), "start": scope.Start, "author": c.Author, "text": clean(c.Range.Text),
                     "on": clean(scope.Text), "heading": heading_above(scope),
                     "page": scope.Information(wdPageOfRange)})
     for i in range(1, doc.Revisions.Count + 1):
         r = doc.Revisions(i)
         rng = r.Range
-        out.append({"kind": REVISION_KINDS.get(r.Type, f"change type {r.Type}"), "start": rng.Start,
+        out.append({"id": f"T{i}", "kind": REVISION_KINDS.get(r.Type, f"change type {r.Type}"), "start": rng.Start,
                     "author": r.Author, "text": clean(rng.Text), "on": "", "heading": heading_above(rng),
                     "page": rng.Information(wdPageOfRange)})
     return sorted(out, key=lambda x: x["start"])

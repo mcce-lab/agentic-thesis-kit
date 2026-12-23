@@ -27,6 +27,7 @@ import datetime as dt
 import difflib
 import re
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -38,7 +39,8 @@ PARA_PROPS = ["Alignment", "LeftIndent", "RightIndent", "FirstLineIndent", "Spac
               "LineSpacingRule", "LineSpacing", "KeepWithNext", "KeepTogether", "PageBreakBefore", "WidowControl"]
 FONT_PROPS = ["Name", "Size", "Bold", "Italic", "Underline", "Color", "AllCaps", "SmallCaps", "Hidden",
               "Superscript", "Subscript"]
-EMPHASIS = {"Bold", "Italic"}  # reported as warnings, not violations
+# Set by hand for a reason (10 to the power 6 can be written in no other way): warnings, not violations.
+EMPHASIS = {"Bold", "Italic", "Superscript", "Subscript"}
 STYLE_LINKS = {"BaseStyle", "LinkStyle", "NextParagraphStyle"}
 # In a table with a Word table design, the design's own formatting sets the header row's
 # text colour and may toggle the bold of the header style. These come from the design.
@@ -66,43 +68,92 @@ def collect_paragraphs(doc) -> list[dict]:
     out = []
     for i, p in enumerate(doc.Paragraphs, start=1):
         r = p.Range
+        start, end, whole = r.Start, r.End, r.Text
         style = base_name(p.Style.NameLocal)
-        text = wl.para_text(p)
+        text = whole.rstrip("\r\x07")
+        # as many characters as positions: no field, so the text is also the text with field codes
+        key = text if len(whole) == end - start else key_text(p)
         out.append({
-            "i": i, "start": r.Start, "end": r.End, "style": style,
-            "section": bisect.bisect_right(sec_starts, r.Start),
-            "table": any(a <= r.Start < b for a, b in tables),
-            "text": text, "key": (style, key_text(p)),
+            "i": i, "start": start, "end": end, "style": style,
+            "section": bisect.bisect_right(sec_starts, start),
+            "table": any(a <= start < b for a, b in tables),
+            "text": text, "key": (style, key),
             "empty": text.replace("\x0c", "").replace("\x0b", "").strip() == "",
             "p": p,
         })
     return out
 
 
-def para_direct_formatting(p) -> dict:
-    """Paragraph and font properties that differ from the paragraph's style."""
+def style_values(st) -> dict:
+    """The values of a style that direct formatting is compared with."""
+    out = {}
+    for group, obj, props in (("para", st.ParagraphFormat, PARA_PROPS), ("font", st.Font, FONT_PROPS)):
+        for prop in props:
+            try:
+                out[f"{group}.{prop}"] = rnd(getattr(obj, prop))
+            except Exception:
+                pass
+    return out
+
+
+def own_words(r) -> list | None:
+    """The parts of a paragraph's range without its equations and footnote marks, which
+    have a look of their own. None when it holds neither."""
+    marks = [(m.Range.Start, m.Range.End) for m in r.OMaths]
+    for notes in (r.Footnotes, r.Endnotes):
+        marks += [(n.Reference.Start, n.Reference.End) for n in notes]
+    if not marks:
+        return None
+    out, at = [], r.Start
+    for a, b in sorted(marks) + [(r.End, r.End)]:
+        if a > at:
+            out.append(r.Document.Range(at, a))
+        at = max(at, b)
+    return out
+
+
+def para_direct_formatting(p, styles: dict | None = None) -> dict:
+    """Paragraph and font properties that differ from the paragraph's style. `styles`
+    keeps each style's values, so that they are read from Word once per document."""
     diffs = {}
     st = p.Style
-    pf, spf = p.Format, st.ParagraphFormat
+    name = st.NameLocal
+    if styles is None or name not in styles:
+        values = style_values(st)
+        if styles is not None:
+            styles[name] = values
+    else:
+        values = styles[name]
+    pf = p.Format
     for prop in PARA_PROPS:
+        if f"para.{prop}" not in values:
+            continue
         try:
-            a, b = rnd(getattr(pf, prop)), rnd(getattr(spf, prop))
+            a, b = rnd(getattr(pf, prop)), values[f"para.{prop}"]
         except Exception:
             continue
         if a != b:
             diffs[f"para.{prop}"] = (a, b)
     r = wl.content_range(p)
     if r.End > r.Start:
-        f, sf = r.Font, st.Font
+        f = r.Font
         for prop in FONT_PROPS:
+            if f"font.{prop}" not in values:
+                continue
             try:
-                a, b = rnd(getattr(f, prop)), rnd(getattr(sf, prop))
+                a, b = rnd(getattr(f, prop)), values[f"font.{prop}"]
             except Exception:
                 continue
             if a in ("", wl.wdUndefined) or a == float(wl.wdUndefined):
                 diffs[f"font.{prop}"] = ("mixed", b)
             elif a != b:
                 diffs[f"font.{prop}"] = (a, b)
+        fonts = [k for k in diffs if k.startswith("font.")]
+        parts = own_words(r) if fonts else None
+        if parts is not None:
+            for k in fonts:
+                if all(rnd(getattr(x.Font, k[5:])) == values[k] for x in parts):
+                    del diffs[k]
     return diffs
 
 
@@ -154,6 +205,108 @@ def style_signature(s) -> dict:
     return sig
 
 
+W_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+A_NS = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+PKG_NS = "{http://schemas.microsoft.com/office/2006/xmlPackage}"
+# Parts of a definition that say how Word lists a style, not how it looks.
+LISTING_ONLY = {W_NS + t for t in ("rsid", "semiHidden", "unhideWhenUsed", "qFormat", "uiPriority", "locked")}
+
+
+# Styles that Word stores under another name than it shows.
+STORED_AS = {"annotation text": "comment text", "annotation reference": "comment reference",
+             "annotation subject": "comment subject", "normal table": "table normal"}
+# Word adds this one itself when a document has tracked changes, and never lists it.
+NEVER_LISTED = {"revision"}
+
+
+def _canon(el, skip=frozenset()) -> str:
+    """One XML element as text, without the parts in `skip` and without revision ids."""
+    if el is None:
+        return ""
+    attrs = "".join(f" {k}={v!r}" for k, v in sorted(el.attrib.items()) if "rsid" not in k.lower())
+    return f"<{el.tag}{attrs}>{(el.text or '').strip()}" + "".join(
+        _canon(c, skip) for c in el if c.tag not in skip) + "</>"
+
+
+def style_definitions(doc) -> dict:
+    """Every style definition of a document, as Word itself writes it out in one call
+    (Range.WordOpenXML; read-only). Keys: styles {name: definition with its numbering},
+    based {name: base style's name}, shared (document defaults, theme fonts and colours)."""
+    root = ET.fromstring(doc.Range(0, 1).WordOpenXML)
+    parts = {}
+    for p in root:
+        data = p.find(PKG_NS + "xmlData")
+        if data is not None and len(data):
+            parts[p.get(PKG_NS + "name")] = data[0]
+    st, num = parts["/word/styles.xml"], parts.get("/word/numbering.xml")
+    abstract, nums = {}, {}
+    if num is not None:
+        skip = {W_NS + "nsid", W_NS + "tmpl"}
+        for a in num.findall(W_NS + "abstractNum"):
+            i = a.get(W_NS + "abstractNumId")
+            abstract[i] = "".join(_canon(c, skip) for c in a if c.tag not in skip)
+        for n in num.findall(W_NS + "num"):
+            ref = n.find(W_NS + "abstractNumId").get(W_NS + "val")
+            nums[n.get(W_NS + "numId")] = abstract.get(ref, "") + "".join(
+                _canon(c) for c in n.findall(W_NS + "lvlOverride"))
+    names, styles, based = {}, {}, {}
+    for s in st.findall(W_NS + "style"):
+        names[s.get(W_NS + "styleId")] = s.find(W_NS + "name").get(W_NS + "val").lower()
+    for s in st.findall(W_NS + "style"):
+        name = names[s.get(W_NS + "styleId")]
+        text = _canon(s, LISTING_ONLY)
+        for n in s.iter(W_NS + "numId"):
+            v = n.get(W_NS + "val")
+            text = text.replace(_canon(n), "<numbering>") + nums.get(v, f"numId {v}")
+        styles[name] = text
+        b = s.find(W_NS + "basedOn")
+        if b is not None:
+            based[name] = names.get(b.get(W_NS + "val"), "")
+    theme = next((v for k, v in parts.items() if k.startswith("/word/theme/theme")), None)
+    shared = _canon(st.find(W_NS + "docDefaults"))
+    if theme is not None:
+        for tag in ("clrScheme", "fontScheme"):
+            shared += _canon(next(theme.iter(A_NS + tag), None))
+    return {"styles": styles, "based": based, "shared": shared}
+
+
+def styles_to_compare(ref_doc, cur_doc, names) -> tuple[set[str], set[str]]:
+    """Which of `names` (as Word shows them) need the property-by-property comparison:
+    those whose definition, or a base style's, is not identical in both documents. All
+    of them when the shared defaults differ or a changed style cannot be named. Second,
+    the styles of Word's own that the template does not define and the document now does:
+    Word writes one in when it is first used (a footnote's, a web link's), so there is
+    nothing to compare it with and nobody changed it."""
+    try:
+        a, b = style_definitions(ref_doc), style_definitions(cur_doc)
+    except Exception:  # noqa: BLE001 - Word gave no XML: compare every style, as before
+        return set(names), set()
+    if a["shared"] != b["shared"]:
+        return set(names), set()
+    shown = {base_name(n).lower(): n for n in names}
+    fresh = set(b["styles"]) - set(a["styles"])     # what is not one of `names` came with pasted text (`added_styles`)
+    own = {shown[STORED_AS.get(n, n)] for n in fresh if STORED_AS.get(n, n) in shown}
+    changed = {n for n in set(a["styles"]) | set(b["styles"])
+               if a["styles"].get(n) != b["styles"].get(n)} - NEVER_LISTED - fresh
+    if not changed:
+        return set(), own
+    while True:     # a style based on a changed one looks different too
+        more = {n for d in (a, b) for n, base in d["based"].items() if base in changed} - changed - fresh
+        if not more:
+            break
+        changed |= more - fresh
+    out = set()
+    for n in changed:
+        n = STORED_AS.get(n, n)
+        if n not in shown and n.endswith(" char"):
+            n = n[:-len(" char")]           # the character half of a paragraph style
+            n = STORED_AS.get(n, n)
+        if n not in shown:
+            return set(names), own
+        out.add(shown[n])
+    return out, own
+
+
 def styles_in_use(doc) -> set[str]:
     """Paragraph styles of every paragraph in every story, table styles, and their base styles."""
     names, seen = set(), set()
@@ -177,6 +330,32 @@ def styles_in_use(doc) -> set[str]:
         except Exception:
             pass
     return {base_name(n) for n in seen} | seen
+
+
+def added_styles(doc, template_names: set[str], in_use: set[str] | None = None) -> tuple[list[str], list[str]]:
+    """(used, unused) styles that the document has and the template does not. Text pasted from
+    another document brings its styles along; most of them end up on nothing."""
+    extra = [s for s in doc.Styles if s.NameLocal not in template_names]
+    if not extra:
+        return [], []
+    in_use = styles_in_use(doc) if in_use is None else in_use
+    used, unused = [], []
+    for s in extra:
+        name = s.NameLocal
+        on = name in in_use or base_name(name) in in_use
+        if not on and s.Type == 2:                   # wdStyleTypeCharacter: ask Word's Find
+            f = doc.Content.Find
+            f.ClearFormatting()
+            f.Text, f.Format, f.Forward, f.Wrap = "", True, True, 0
+            try:
+                f.Style = s
+                on = bool(f.Execute())
+            except Exception:  # noqa: BLE001 - a style that cannot be searched for: treat it as used
+                on = True
+        elif not on and s.Type == 4:                 # wdStyleTypeList: Word does not say where one is used
+            on = True
+        (used if on else unused).append(name)
+    return sorted(used), sorted(unused)
 
 
 def page_setup_signature(sec) -> dict:
@@ -345,11 +524,14 @@ def run_audit(proj: Project, target: Path, visible: bool = False) -> tuple[str, 
         ref_styles = {s.NameLocal: s for s in ref_doc.Styles}
         cur_styles = {s.NameLocal: s for s in cur_doc.Styles}
         n_diff = n_noise = 0
-        used_styles = styles_in_use(cur_doc) | styles_in_use(ref_doc)
+        look_at, words_own = styles_to_compare(ref_doc, cur_doc, ref_styles.keys() & cur_styles.keys())
+        used_styles = styles_in_use(cur_doc) | styles_in_use(ref_doc) if look_at else set()
         for name, s in ref_styles.items():
             if name not in cur_styles:
                 rep.add("VIOLATION", f"style removed or renamed: {name!r}")
                 n_diff += 1
+                continue
+            if name not in look_at:    # its definition is identical in both documents
                 continue
             a, b = style_signature(s), style_signature(cur_styles[name])
             changed = {k: (a.get(k), b.get(k)) for k in set(a) | set(b) if a.get(k) != b.get(k)}
@@ -368,9 +550,17 @@ def run_audit(proj: Project, target: Path, visible: bool = False) -> tuple[str, 
                 n_diff += 1
                 detail = "; ".join(f"{k}: {v[0]!r} -> {v[1]!r}" for k, v in sorted(changed.items()))
                 rep.add("VIOLATION", f"style {name!r} differs from the template: {detail}")
-        for name in cur_styles.keys() - ref_styles.keys():
+        added, idle = added_styles(cur_doc, set(ref_styles))
+        for name in added:
             n_diff += 1
-            rep.add("VIOLATION", f"style added that the template does not have: {name!r}")
+            rep.add("VIOLATION", f"style added that the template does not have, and used: {name!r}")
+        if idle:
+            rep.add("WARNING", f"{len(idle)} style(s) added that the template does not have, used nowhere "
+                               f"(`word.py tidy` removes the students' own): {', '.join(idle[:10])}"
+                               + (" ..." if len(idle) > 10 else ""))
+        if words_own:
+            rep.info(f"{len(words_own)} of Word's own styles are in the document that the template does not define "
+                     f"(a footnote or a web link brings its own): {', '.join(sorted(words_own)[:10])}")
         rep.info(f"{len(ref_styles)} styles compared, {n_diff} differ"
                  + (f"; {n_noise} unused built-in style(s) show only shifted BaseStyle/LinkStyle values "
                     "(Word automation noise, ignored)" if n_noise else ""))
@@ -423,12 +613,13 @@ def run_audit(proj: Project, target: Path, visible: bool = False) -> tuple[str, 
         # ---------------- 3 + 4. justification and direct formatting ----------------
         rep.head("3. Justified text and 4. direct formatting")
         inherited = 0
+        cur_values, ref_values = {}, {}    # each style's own values, read once per document
         table_styles = {st.table_caption, st.table_header, st.table_cell}
         for p in cur:
             if p["kind"] not in ("edited", "ours") or p["empty"]:
                 continue
             para = p["p"]
-            diffs = para_direct_formatting(para)
+            diffs = para_direct_formatting(para, cur_values)
             if p["style"] in st.justified and para.Format.Alignment != wl.wdAlignParagraphJustify:
                 rep.add("VIOLATION", f"para {p['i']} [{p['style']}] not justified | {short(p['text'])}")
             if (keep_whole and p["style"] in table_styles
@@ -443,7 +634,7 @@ def run_audit(proj: Project, target: Path, visible: bool = False) -> tuple[str, 
             if p["style"] == st.reference:
                 diffs.pop("font.Italic", None)  # the citation style sets venues in italics
             if p["kind"] == "edited" and p["orig"]["style"] == p["style"]:
-                odiffs = para_direct_formatting(p["orig"]["p"])
+                odiffs = para_direct_formatting(p["orig"]["p"], ref_values)
                 same = {k for k in diffs if k in odiffs and odiffs[k] == diffs[k]}
                 if same:
                     inherited += 1
@@ -594,6 +785,7 @@ def run_audit(proj: Project, target: Path, visible: bool = False) -> tuple[str, 
         patterns = [(wildcard_word(w) + " [0-9A-Z]", what) for w, what in words]
         if proj.citation_style == "ieee":
             patterns += [(r"\[[0-9]{1,3}\]", "citation number"), (r"\[[0-9]{1,3}[,\-–][0-9]", "citation number")]
+        n_typed = 0
         for pat, what in patterns:
             rng = cur_doc.Content
             f = rng.Find
@@ -606,10 +798,27 @@ def run_audit(proj: Project, target: Path, visible: bool = False) -> tuple[str, 
                 if p["kind"] in ("edited", "ours") and p["style"] not in st.generated:
                     pos = rng.End - 1 if what != "citation number" else rng.Start + 1
                     if not in_field(pos):
+                        n_typed += 1
                         rep.add("VIOLATION", f"para {p['i']} typed {what} {rng.Text!r} (not a Word field) | "
                                              f"{short(p['text'], 50)}")
                 rng.Collapse(wl.wdCollapseEnd)
         rep.info("searched new text for typed figure, table, section and chapter numbers and typed citations")
+        if n_typed:
+            rep.info(f"{n_typed} number(s) typed by hand: `word.py link --dry-run` shows which ones Word can make")
+
+        # ---------------- 9. what reviewing left in the file ----------------
+        rep.head("9. Comments and tracked changes")
+        n_open = sum(1 for k in range(1, cur_doc.Comments.Count + 1) if not wl.is_resolved(cur_doc.Comments(k)))
+        n_rev = cur_doc.Revisions.Count
+        if n_rev:
+            rep.add("WARNING", f"{n_rev} tracked change(s) still open: accept or reject each one (`word.py settle`)")
+        if cur_doc.TrackRevisions:
+            rep.add("WARNING", "change tracking is on: Word marks every new edit (Review > Track Changes)")
+        if cur_doc.Comments.Count:
+            rep.add("WARNING", f"{cur_doc.Comments.Count} comment(s) in the file, {n_open} not resolved: delete them "
+                               "before the report is handed in (`word.py settle --delete-comments all`)")
+        if not (n_rev or cur_doc.Comments.Count or cur_doc.TrackRevisions):
+            rep.info("none")
 
     c = rep.counts
     rep.lines += ["", "SUMMARY",

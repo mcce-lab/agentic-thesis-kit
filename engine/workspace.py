@@ -45,6 +45,7 @@ DEFAULT_PATHS = {
     "papers_text": ".cache/papers_text",
     "catalogue": "sources/catalogue.csv",
     "searches": "sources/searches.md",
+    "report_references": "sources/report-references.yaml",
     "notes": "notes",
     "ideas": "ideas",
     "drafts": "drafts",
@@ -361,6 +362,7 @@ def for_pack(pack_id: str, template_id: str | None = None, bib: Path | None = No
         "bib": (bib or ENGINE / "tests" / "selftest.bib").resolve(),
         "cache": cache,
         "drafts": cache, "figures": cache, "papers": cache, "papers_text": cache, "rules": cache, "log": cache,
+        "report_references": cache / "report-references.yaml", "checks": cache / "checks",
         "catalogue": cache / "catalogue.csv", "searches": cache / "searches.md", "notes": cache,
     }
     config = {"pack": pack_id, "template": template_id, "citation_style": pack.get("citation_style", "ieee")}

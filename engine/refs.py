@@ -32,11 +32,17 @@ def references_block(proj: Project, doc) -> tuple[int, list[int]]:
     st = proj.styles(doc)
     title = proj.profile.need("lists.references_title").strip().upper()
     subtitle = None
-    for i, p in enumerate(doc.Paragraphs, start=1):
-        if wl.style_name(p) == st.unnumbered_title and wl.para_text(p).strip().upper() == title:
+    for i, p in wl.last_paragraphs_like(doc, title):
+        if wl.style_name(p) == st.unnumbered_title:
             subtitle = i
+            break
     if subtitle is None:
-        raise RuntimeError(f"the references title {title!r} was not found")
+        for i, p in enumerate(doc.Paragraphs, start=1):
+            if wl.style_name(p) == st.unnumbered_title and wl.para_text(p).strip().upper() == title:
+                subtitle = i
+    if subtitle is None:
+        raise RuntimeError(f"the references title {title!r} was not found: above the reference list, put a paragraph "
+                           f"{title!r} in the style {st.unnumbered_title!r}, as in the template")
     out = []
     i = subtitle + 1
     while i <= doc.Paragraphs.Count and wl.style_name(doc.Paragraphs(i)) == st.reference:

@@ -128,6 +128,7 @@ def ascii_fold(s: str) -> str:
 def norm_title(s: str) -> str:
     """For comparing titles: no LaTeX braces or commands, no punctuation, lower case."""
     s = re.sub(r"\\[a-zA-Z]+\s*", "", s or "")
+    s = re.sub("[\u2010-\u2015\u2212]", " ", s)      # a dash parts two words: "N-BaIoT\u2014Network-Based"
     s = ascii_fold(s.replace("{", "").replace("}", "")).lower()
     return re.sub(r"[^a-z0-9]+", " ", s).strip()
 

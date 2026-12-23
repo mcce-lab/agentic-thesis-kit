@@ -146,13 +146,19 @@ def draft_body(lines: list[str]) -> tuple[int, int]:
 
 
 def parse_draft(path: Path, tok: re.Pattern | None = None) -> list[dict]:
-    tok = tok or token_re()
     lines = path.read_text(encoding="utf-8").splitlines()
     start, end = draft_body(lines)
+    return parse_lines(lines[start:end], tok, start + 1)
+
+
+def parse_lines(lines: list[str], tok: re.Pattern | None = None, first: int = 1) -> list[dict]:
+    """The blocks of some Markdown lines in the draft format. `first` is the number of
+    the first line, for messages."""
+    tok = tok or token_re()
     blocks = []
     table = None
     in_comment = False
-    for n, ln in enumerate(lines[start:end], start + 1):
+    for n, ln in enumerate(lines, first):
         s = ln.strip()
         if in_comment or s.startswith("<!--"):
             in_comment = "-->" not in s
@@ -535,12 +541,69 @@ def resolve_xrefs(proj: Project, doc, xrefs: list, headings: dict, figures: dict
                                InsertAsHyperlink=True, IncludePosition=False)
 
 
-def figure_path(proj: Project, draft: Path, file: str) -> Path:
-    for base in ([proj.root] if proj.root else []) + [draft.parent]:
+def figure_path(proj: Project, folder: Path, file: str) -> Path:
+    for base in ([proj.root] if proj.root else []) + [folder]:
         p = (base / file).resolve()
         if p.exists():
             return p
     raise FileNotFoundError(f"figure file {file!r} not found (relative to the workspace or the draft)")
+
+
+def insert_blocks(proj: Project, parts: TemplateParts, doc, after: int, blocks: list[dict], xrefs: list,
+                  base: Path) -> int:
+    """Insert the blocks after paragraph `after` (1-based), each in its style, and
+    return the index of the last paragraph written. Cross-references are left as
+    placeholders in `xrefs`; resolve_xrefs() turns them into fields."""
+    prof = proj.profile
+    st = proj.styles(doc)
+    cur = after
+    reuse = None  # the empty paragraph Word leaves after a table; the next block uses it
+
+    def next_para(style) -> int:
+        nonlocal reuse
+        if reuse is None:
+            return new_paragraph_after(doc, cur, style)
+        i, reuse = reuse, None
+        set_style(doc.Paragraphs(i), style)
+        return i
+
+    for b in blocks:
+        k = b["kind"]
+        if k in ("h2", "h3", "h4"):
+            cur = next_para(prof.style_ref(f"headings.{k[1]}"))
+            doc.Range(doc.Paragraphs(cur).Range.Start, doc.Paragraphs(cur).Range.Start).InsertAfter(b["text"])
+        elif k == "body":
+            cur = next_para(st.body)
+            fill(proj, doc, cur, b["segs"], xrefs)
+        elif k == "bullet":
+            cur = next_para(st.bullet)
+            fill(proj, doc, cur, b["segs"], xrefs)
+        elif k == "table":
+            cur = next_para(st.table_caption)
+            parts.copy_caption(doc, cur, "table")
+            doc.Paragraphs(cur).Style = st.table_caption
+            set_caption_text(doc, cur, b["caption"])
+            if proj.report.get("keep_tables_whole", True):
+                doc.Paragraphs(cur).KeepWithNext = True  # the caption stays with its table
+            doc.Paragraphs(cur).Range.Fields.Update()
+            holder = new_paragraph_after(doc, cur, st.body)
+            cur = reuse = insert_table(proj, parts, doc, holder, b, xrefs)
+        elif k == "figure":
+            cur = next_para(st.figure)
+            at = doc.Range(doc.Paragraphs(cur).Range.Start, doc.Paragraphs(cur).Range.Start)
+            fpath = figure_path(proj, base, b["file"])
+            pic = doc.InlineShapes.AddPicture(FileName=str(fpath),
+                                              LinkToFile=False, SaveWithDocument=True, Range=at)
+            pic.LockAspectRatio = -1
+            pic.Width = round(text_width(doc, at.Start) * (b["width"] or proj.report.get("figure_width", 0.95)), 1)
+            from figures import alt_text   # the sidecar's description (D54), else the caption
+            pic.AlternativeText = alt_text(fpath) or b["caption"]
+            cur = new_paragraph_after(doc, cur, st.figure_caption)
+            parts.copy_caption(doc, cur, "figure")
+            doc.Paragraphs(cur).Style = st.figure_caption
+            set_caption_text(doc, cur, b["caption"])
+            doc.Paragraphs(cur).Range.Fields.Update()
+    return cur
 
 
 def place(proj: Project, doc_path: Path, draft: Path, chapter: int, visible: bool,
@@ -552,59 +615,13 @@ def place(proj: Project, doc_path: Path, draft: Path, chapter: int, visible: boo
     headings = {b["number"]: b["text"] for b in blocks if b["kind"].startswith("h")}
     figures = {b["id"]: b["caption"] for b in blocks if b["kind"] == "figure"}
     with wl.edit(proj, doc_path, visible=visible) as (ws, doc):
-        st = proj.styles(doc)
         if not replace_placed:
             check_still_template(proj, ws, doc, chapter)
         parts = TemplateParts(proj, ws)
         h, nxt = chapter_bounds(proj, doc, chapter)
         clear_chapter(doc, h, nxt, prof.style_ref("normal"))
-        cur, xrefs = h, []
-        reuse = None  # the empty paragraph Word leaves after a table; the next block uses it
-
-        def next_para(style) -> int:
-            nonlocal reuse
-            if reuse is None:
-                return new_paragraph_after(doc, cur, style)
-            i, reuse = reuse, None
-            set_style(doc.Paragraphs(i), style)
-            return i
-
-        for b in blocks:
-            k = b["kind"]
-            if k in ("h2", "h3", "h4"):
-                cur = next_para(prof.style_ref(f"headings.{k[1]}"))
-                doc.Range(doc.Paragraphs(cur).Range.Start, doc.Paragraphs(cur).Range.Start).InsertAfter(b["text"])
-            elif k == "body":
-                cur = next_para(st.body)
-                fill(proj, doc, cur, b["segs"], xrefs)
-            elif k == "bullet":
-                cur = next_para(st.bullet)
-                fill(proj, doc, cur, b["segs"], xrefs)
-            elif k == "table":
-                cur = next_para(st.table_caption)
-                parts.copy_caption(doc, cur, "table")
-                doc.Paragraphs(cur).Style = st.table_caption
-                set_caption_text(doc, cur, b["caption"])
-                if proj.report.get("keep_tables_whole", True):
-                    doc.Paragraphs(cur).KeepWithNext = True  # the caption stays with its table
-                doc.Paragraphs(cur).Range.Fields.Update()
-                holder = new_paragraph_after(doc, cur, st.body)
-                cur = reuse = insert_table(proj, parts, doc, holder, b, xrefs)
-            elif k == "figure":
-                cur = next_para(st.figure)
-                at = doc.Range(doc.Paragraphs(cur).Range.Start, doc.Paragraphs(cur).Range.Start)
-                fpath = figure_path(proj, draft, b["file"])
-                pic = doc.InlineShapes.AddPicture(FileName=str(fpath),
-                                                  LinkToFile=False, SaveWithDocument=True, Range=at)
-                pic.LockAspectRatio = -1
-                pic.Width = round(text_width(doc, at.Start) * (b["width"] or proj.report.get("figure_width", 0.95)), 1)
-                from figures import alt_text   # the sidecar's description (D54), else the caption
-                pic.AlternativeText = alt_text(fpath) or b["caption"]
-                cur = new_paragraph_after(doc, cur, st.figure_caption)
-                parts.copy_caption(doc, cur, "figure")
-                doc.Paragraphs(cur).Style = st.figure_caption
-                set_caption_text(doc, cur, b["caption"])
-                doc.Paragraphs(cur).Range.Fields.Update()
+        xrefs = []
+        insert_blocks(proj, parts, doc, h, blocks, xrefs, draft.parent)
         parts.close()
         resolve_xrefs(proj, doc, xrefs, headings, figures)
         order = refs.sync_references(proj, doc)
