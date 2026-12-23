@@ -34,6 +34,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import audit  # noqa: E402
 import bib as bibmod  # noqa: E402
+import docmap  # noqa: E402
 import refs  # noqa: E402
 import wordlib as wl  # noqa: E402
 import workspace  # noqa: E402
@@ -76,8 +77,8 @@ def run_check(proj: Project, path: Path, visible: bool = False) -> tuple[str, in
         tpl_captions = {cap.body(wl.para_text(p)) for p in tpl.Paragraphs if wl.style_name(p) in tst.captions}
         # the template's paragraphs, with field codes: an 'Error!' in one of them, still unchanged,
         # is the template's own example text (as the audit treats it), not the students'
-        tpl_keys = {(base_name(p.Style.NameLocal), audit.key_text(p)) for p in tpl.Paragraphs}
-        ws.close(tpl)
+        # (read only when the report shows one)
+        tpl_keys: set | None = None
         doc = ws.open(path, read_only=True)
         st = proj.styles(doc)
         doc.Bookmarks.ShowHidden = True
@@ -140,6 +141,8 @@ def run_check(proj: Project, path: Path, visible: bool = False) -> tuple[str, in
             pos = f.Code.Start
             if "Error!" in res:
                 p_ = para_at(pos)
+                if tpl_keys is None:
+                    tpl_keys = {(base_name(p.Style.NameLocal), audit.key_text(p)) for p in tpl.Paragraphs}
                 if (base_name(p_.Style.NameLocal), audit.key_text(p_)) in tpl_keys:
                     expected.append(f"'Error!' in {chap(pos)}, in the template's own example text (unchanged "
                                     f"until replaced): {{{code}}}")
@@ -208,12 +211,29 @@ def run_check(proj: Project, path: Path, visible: bool = False) -> tuple[str, in
                 bad.append(f"{label} {num} ({where}) is never cited in the text")
                 P(f"   {label} {num} ({where}): NOT CITED")
 
+        # ---- typed by hand -------------------------------------------------
+        known = {docmap.tidy(t) for t in re.split(r"[\r\x07]", tpl.Content.Text)}
+        lines_ = docmap.read_lines(proj, doc)
+        typed = docmap.typed_left(lines_, docmap.Outline(proj, lines_, st), st, docmap.labels_of(proj),
+                                  docmap.mention_labels(proj), known)
+        for kind, what in (("caption", "caption number(s)"), ("citation", "citation(s)"),
+                           ("number", "figure, table, section or chapter number(s)")):
+            if typed[kind]:
+                some = ", ".join(dict.fromkeys(t for _, t in typed[kind][:8]))
+                bad.append(f"{len(typed[kind])} {what} typed by hand, which no check can follow: {some} "
+                           "(run `word.py link`)")
+
         # ---- 3. references -------------------------------------------------
         P(f"\n## 3. References: {len(ref_entries)} entries, {kinds['citation']} citation fields")
         uncited = [n for n, bm, _ in ref_entries if bm not in cite_order]
-        tpl_samples = not ref_by_bm and ref_entries  # the template's sample entries, never synced
+        # the template's sample entries, never synced
+        tpl_samples = not ref_by_bm and ref_entries and all(
+            docmap.tidy(wl.para_text(para_at(s))) in known for _, _, s in ref_entries)
         if tpl_samples:
             expected.append(f"{len(ref_entries)} reference entries are the template's samples (no citations yet)")
+        elif not ref_by_bm and typed["citation"]:
+            bad.append(f"the {len(ref_entries)} reference entries are typed by hand too: `word.py link` writes the "
+                       "list from the bib")
         else:
             for n in uncited:
                 bad.append(f"reference [{n}] is not cited anywhere (run sync-refs)")

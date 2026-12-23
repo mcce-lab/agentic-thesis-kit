@@ -118,6 +118,7 @@ def citations_in_paragraph(text: str, marks: list[dict]) -> list[dict]:
 def read(proj, path, visible: bool = True) -> dict:
     """The inventory of one report (see the module's docstring). Read-only."""
     import bib as bibmod
+    import docmap
     import refs
     import workspace
     import wordlib as wl
@@ -238,6 +239,11 @@ def read(proj, path, visible: bool = True) -> dict:
                 "text": text, "urls": urls_in(text),
                 "hyperlinks": [h.Address for h in p.Range.Hyperlinks if h.Address]})
 
+        lines = docmap.read_lines(proj, doc)
+        typed = docmap.typed_left(lines, docmap.Outline(proj, lines, st), st, docmap.labels_of(proj),
+                                  docmap.mention_labels(proj))["citation"]
+        managers = sum(1 for ln in lines for f in ln.fields if f.manager)
+
         groups = []
         for g in refs.citation_groups(proj, doc):
             groups.append({"section": section(g["start"]), "keys": g["keys"], "shown": g["shown"],
@@ -245,4 +251,5 @@ def read(proj, path, visible: bool = True) -> dict:
     return {"meta": {"file": str(path), "sha256": workspace.sha256(path),
                      "read": dt.datetime.now().isoformat(timespec="seconds"),
                      "kit": workspace.kit_version(), "citation_style": proj.citation_style},
-            "references": references, "citations": citations, "groups": groups}
+            "references": references, "citations": citations, "groups": groups,
+            "typed": [t for _, t in typed], "managers": managers}

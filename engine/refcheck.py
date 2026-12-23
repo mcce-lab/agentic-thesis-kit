@@ -291,6 +291,14 @@ def consistency(inv: dict, link_results: list[dict]) -> list[dict]:
     add("every entry is a bib entry", no_key,
         "; ".join(f"{r['number']} (bookmark {r['bookmark'] or 'none'})" for r in no_key),
         f"all {len(refs)} entries carry the bookmark of a key in the bib")
+    typed, managed = inv.get("typed") or [], inv.get("managers") or 0
+    if typed or managed:
+        add("every citation can be followed", [1],
+            (f"{len(typed)} typed by hand ({', '.join(typed[:6])})" if typed else "")
+            + (" and " if typed and managed else "")
+            + (f"{managed} made by a reference manager" if managed else "")
+            + ": their sentences are not in this check. Run `word.py references`, `lit.py match --add` and `word.py "
+              "link` first, then check again", "")
     cited = {c["bookmark"].lower() for c in cites}
     uncited = [r for r in refs if r["bookmark"].lower() not in cited]
     add("every entry is cited", uncited, ", ".join(f"{r['number']} {r['key'] or r['bookmark']}" for r in uncited)

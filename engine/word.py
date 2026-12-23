@@ -18,8 +18,21 @@ or pass --workspace PATH. PATH arguments default to the workspace's report.
     py engine/word.py check [PATH]                          # audit + xrefs, both must pass
     py engine/word.py pdf OUT.pdf [PATH] [--pages 1-3 | --chapter N] [--png DIR]
     py engine/word.py text OUT.txt [PATH]                   # main text, read-only (overlap check)
-    py engine/word.py comments FILE [--out FILE]            # comments and tracked changes, read-only
+    py engine/word.py comments [FILE] [--out FILE]          # comments and tracked changes, read-only
     py engine/word.py snapshot --label ch1                  # dated read-only copy of the report
+
+A report the students already have (the `revise` skill; intake.py, linker.py, edits.py, compare.py):
+
+    py engine/word.py intake [FILE]                         # its state and what to do, read-only
+    py engine/word.py adopt FILE [--replace | --keep-only]  # keep it as it came; a copy is the report
+    py engine/word.py settle [--accept T1,T3|all] [--reject T2] [--resolve C1] [--delete-comments ...]
+    py engine/word.py tidy [PATH] [--dry-run]               # the template's styles, hand formatting off
+    py engine/word.py references [PATH]                     # its reference entries, for lit.py match
+    py engine/word.py link [PATH] [--dry-run] [--skip IDS]  # typed captions, citations, numbers: live
+    py engine/word.py revise EDITS.yaml [PATH] [--dry-run]  # agreed edits, in place, all or none
+    py engine/word.py export [PATH] --chapter N|all         # chapters as Markdown drafts, read-only
+    py engine/word.py title-page [PATH] [--set ID=TEXT]     # fill or list the placeholders
+    py engine/word.py compare OLD [NEW] [--marked OUT.docx] # what changed between two versions
 
 Every command checks the template's hash before and after, uses a Word
 instance of its own (visible unless --hidden), and quits only that instance.
@@ -138,7 +151,7 @@ def cmd_text(proj, a) -> int:
 def cmd_comments(proj, a) -> int:
     """List a Word file's comments and tracked changes, read-only (D41): for a report the
     supervisor sent back. Nothing is accepted or rejected; the file is never saved."""
-    path = arg_path(proj, a.file)
+    path = arg_path(proj, a.file) if a.file else proj.paths["report"]
     before = wl.sha256(path)
     with wl.WordSession(proj, visible=not a.hidden) as ws:
         doc = ws.open(path, read_only=True)
@@ -150,8 +163,8 @@ def cmd_comments(proj, a) -> int:
              f"{n_c} comment(s), {len(items) - n_c} tracked change(s); sha256 {before}. Read through Word; "
              "nothing was accepted, rejected or saved.", "",
              "| # | Kind | Under | Page | Who | Text | On |", "|---|---|---|---|---|---|---|"]
-    for k, x in enumerate(items, 1):
-        cells = [str(k), x["kind"], x["heading"], str(x["page"]), x["author"], x["text"][:300], x["on"][:120]]
+    for x in items:
+        cells = [x["id"], x["kind"] + (" (resolved)" if x.get("resolved") else ""), x["heading"], str(x["page"]), x["author"], x["text"][:300], x["on"][:120]]
         lines.append("| " + " | ".join(c.replace("|", "\\|") for c in cells) + " |")
     text = "\n".join(lines) + "\n"
     print(text)
@@ -188,6 +201,71 @@ def cmd_tables(proj, a) -> int:
             print(f"  {line}")
         print(f"{len(lines)} chapter table(s) checked and set to the workspace's table settings")
     return 1 if any("STILL:" in line for line in lines) else 0
+
+
+def cmd_adopt(proj, a) -> int:
+    import intake
+    return intake.adopt(proj, arg_path(proj, a.file), a.replace,
+                        lambda src, label, note: take_snapshot(proj, src, label, note), a.keep_only)
+
+
+def cmd_intake(proj, a) -> int:
+    import intake
+    return intake.intake(proj, doc_path(proj, a), not a.hidden, arg_path(proj, a.out) if a.out else None)
+
+
+def cmd_export(proj, a) -> int:
+    import intake
+    if a.chapter != "all" and not a.chapter.isdigit():
+        raise ValueError("--chapter takes a number or `all`")
+    return intake.export(proj, doc_path(proj, a), a.chapter,
+                         arg_path(proj, a.out) if a.out else proj.paths["cache"] / "export", not a.hidden)
+
+
+def cmd_title_page(proj, a) -> int:
+    import intake
+    bad = [x for x in a.set or [] if "=" not in x]
+    if bad:
+        raise ValueError(f"--set takes ID=TEXT, not {bad[0]!r}")
+    return intake.title_page(proj, doc_path(proj, a), dict(x.split("=", 1) for x in a.set or []), not a.hidden,
+                             a.dry_run, a.approval_own_page)
+
+
+def cmd_compare(proj, a) -> int:
+    import compare
+    return compare.compare(proj, arg_path(proj, a.old), arg_path(proj, a.new) if a.new else proj.paths["report"],
+                           not a.hidden, arg_path(proj, a.out) if a.out else None,
+                           arg_path(proj, a.marked) if a.marked else None)
+
+
+def cmd_references(proj, a) -> int:
+    import linker
+    return linker.references(proj, doc_path(proj, a), not a.hidden)
+
+
+def cmd_tidy(proj, a) -> int:
+    import linker
+    return linker.tidy(proj, doc_path(proj, a), not a.hidden, a.dry_run)
+
+
+def cmd_link(proj, a) -> int:
+    import linker
+    return linker.link(proj, doc_path(proj, a), not a.hidden, a.dry_run, a.unlink_manager,
+                       {x for part in a.skip or [] for x in part.split(",")},
+                       set(a.only or ["captions", "citations", "numbers"]))
+
+
+def cmd_revise(proj, a) -> int:
+    import edits
+    return edits.revise(proj, doc_path(proj, a), arg_path(proj, a.edits), not a.hidden, a.dry_run,
+                        arg_path(proj, a.out) if a.out else None)
+
+
+def cmd_settle(proj, a) -> int:
+    import edits
+    if not (a.accept or a.reject or a.resolve or a.delete_comments):
+        raise ValueError("say what to do: --accept, --reject, --resolve or --delete-comments")
+    return edits.settle(proj, doc_path(proj, a), not a.hidden, a.accept, a.reject, a.resolve, a.delete_comments)
 
 
 def cmd_sync_refs(proj, a) -> int:
@@ -269,18 +347,21 @@ def cmd_check(proj, a) -> int:
 
 
 def cmd_snapshot(proj, a) -> int:
-    """A read-only copy of the report in the snapshots folder, named
-    thesis_vNN_<label>.docx, with its hash recorded in the versions log."""
-    src = proj.paths["report"]
+    return take_snapshot(proj, proj.paths["report"], a.label, a.note)
+
+
+def take_snapshot(proj, src: Path, label: str, note: str | None = None) -> int:
+    """A read-only copy of a report in the snapshots folder, named thesis_vNN_<label>.docx,
+    with its hash recorded in the versions log."""
     if wl.own_lock_files(src):
         raise SystemExit("the report seems to be open in Word (a ~$ lock file is next to it): "
                          "save and close it, then take the snapshot")
-    label = re.sub(r"[^A-Za-z0-9_-]+", "-", a.label).strip("-")
+    label = re.sub(r"[^A-Za-z0-9_-]+", "-", label).strip("-")
     snaps = proj.paths["snapshots"]
     snaps.mkdir(parents=True, exist_ok=True)
     nums = [int(m.group(1)) for f in snaps.glob("*.docx") if (m := re.search(r"_v(\d+)", f.stem))]
     n = max(nums, default=0) + 1
-    dest = snaps / f"{src.stem}_v{n:02d}_{label}.docx"
+    dest = snaps / f"{proj.paths['report'].stem}_v{n:02d}_{label}.docx"
     data = src.read_bytes()
     dest.write_bytes(data)
     os.chmod(dest, stat.S_IREAD)
@@ -295,7 +376,7 @@ def cmd_snapshot(proj, a) -> int:
     rel = dest.relative_to(proj.root) if proj.root else dest
     with log.open("a", encoding="utf-8") as f:
         f.write(f"| v{n:02d} | {dt.date.today().isoformat()} | `{rel.as_posix()}` | `{digest[:16]}…` | "
-                f"{a.note or label} |\n")
+                f"{note or label} |\n")
     print(f"snapshot v{n:02d}: {dest} (read-only, sha256 {digest[:12]}...), recorded in {log.name}")
     return 0
 
@@ -353,9 +434,76 @@ def main() -> int:
     s.set_defaults(fn=cmd_text)
 
     s = sub.add_parser("comments", help="list a Word file's comments and tracked changes (read-only)")
-    s.add_argument("file")
+    s.add_argument("file", nargs="?", help="default: the report")
     s.add_argument("--out", help="also write the list here (for example .cache/comments.md)")
     s.set_defaults(fn=cmd_comments)
+
+    s = sub.add_parser("adopt", help="make a report the students already have the workspace's report")
+    s.add_argument("file")
+    s.add_argument("--replace", action="store_true", help="also when the report already holds work (snapshot first)")
+    s.add_argument("--keep-only", action="store_true",
+                   help="only keep a read-only copy; for a report that is not built on the template")
+    s.set_defaults(fn=cmd_adopt)
+
+    s = sub.add_parser("intake", help="what state a report is in and what to do about it (read-only)")
+    s.add_argument("path", nargs="?")
+    s.add_argument("--out", help="where to write it (default: log/checks/)")
+    s.set_defaults(fn=cmd_intake)
+
+    s = sub.add_parser("export", help="chapters of the report as Markdown drafts, with their pictures (read-only)")
+    s.add_argument("path", nargs="?")
+    s.add_argument("--chapter", required=True, metavar="N|all")
+    s.add_argument("--out", help="the folder to write to (default: .cache/export/)")
+    s.set_defaults(fn=cmd_export)
+
+    s = sub.add_parser("title-page", help="fill the title page's placeholders, or list the open ones")
+    s.add_argument("path", nargs="?")
+    s.add_argument("--set", action="append", metavar="ID=TEXT", help="repeat for each field")
+    s.add_argument("--dry-run", action="store_true")
+    s.add_argument("--approval-own-page", action="store_true",
+                   help="start the \"Approved By\" table on a page of its own, so that no row is cut off "
+                        "(ask the supervisor)")
+    s.set_defaults(fn=cmd_title_page)
+
+    s = sub.add_parser("compare", help="what changed between two versions of the report (read-only)")
+    s.add_argument("old")
+    s.add_argument("new", nargs="?", help="default: the report")
+    s.add_argument("--out", help="where to write the list (default: log/checks/)")
+    s.add_argument("--marked", metavar="FILE.docx", help="also a copy with the differences as tracked changes")
+    s.set_defaults(fn=cmd_compare)
+
+    s = sub.add_parser("references", help="list the report's own reference entries, for lit.py match (read-only)")
+    s.add_argument("path", nargs="?")
+    s.set_defaults(fn=cmd_references)
+
+    s = sub.add_parser("tidy", help="the template's styles for the students' paragraphs, hand formatting off")
+    s.add_argument("path", nargs="?")
+    s.add_argument("--dry-run", action="store_true")
+    s.set_defaults(fn=cmd_tidy)
+
+    s = sub.add_parser("link", help="typed captions, citations and numbers become Word's own")
+    s.add_argument("path", nargs="?")
+    s.add_argument("--dry-run", action="store_true")
+    s.add_argument("--only", action="append", choices=["captions", "citations", "numbers"], help="repeat to combine")
+    s.add_argument("--skip", nargs="+", metavar="ID", help="leave these out (the IDs of the dry run)")
+    s.add_argument("--unlink-manager", action="store_true",
+                   help="turn Zotero, Mendeley, EndNote or Word-source citations into the kit's own")
+    s.set_defaults(fn=cmd_link)
+
+    s = sub.add_parser("revise", help="apply a YAML file of edits to the report (see edits.py)")
+    s.add_argument("edits")
+    s.add_argument("path", nargs="?")
+    s.add_argument("--dry-run", action="store_true", help="check that every edit can be applied; change nothing")
+    s.add_argument("--out", help="where to write the before-and-after table (default: log/checks/)")
+    s.set_defaults(fn=cmd_revise)
+
+    s = sub.add_parser("settle", help="accept or reject tracked changes, resolve or delete comments")
+    s.add_argument("path", nargs="?")
+    s.add_argument("--accept", metavar="T1,T3|all")
+    s.add_argument("--reject", metavar="T2|all")
+    s.add_argument("--resolve", metavar="C1,C2|all")
+    s.add_argument("--delete-comments", metavar="C1|resolved|all")
+    s.set_defaults(fn=cmd_settle)
 
     s = sub.add_parser("cite", help="cite .bib keys after a text in a paragraph, then sync and update")
     s.add_argument("--path")
@@ -391,8 +539,15 @@ def main() -> int:
 
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
-    proj = workspace.load(a.workspace)
-    return a.fn(proj, a)
+    try:
+        proj = workspace.load(a.workspace)
+        return a.fn(proj, a)
+    except (RuntimeError, ValueError, KeyError, OSError) as e:   # a refusal or a wrong argument, said plainly
+        if os.environ.get("THESIS_DEBUG"):
+            raise
+        text = e.args[0] if isinstance(e, KeyError) and e.args else e
+        print(f"\n!! {text}")
+        return 2
 
 
 if __name__ == "__main__":

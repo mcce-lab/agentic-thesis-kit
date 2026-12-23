@@ -23,6 +23,9 @@ Run it inside a workspace (the folder with thesis.yaml), with `py` on Windows:
   import-bib FILE [--subject S]    bring in a BibTeX or Zotero export (file each one later
                                    with `add KEY --subject S`)
   import-pdfs FOLDER --subject S   bring in a folder of PDFs (identified by their DOI or arXiv ID)
+  match [N ...] [--add]            find the record of each reference the report already lists
+                                   (sources/report-references.yaml, from `word.py references`);
+                                   --add puts the sure ones, or entries N, in the bib
   budget            what is left of today's OpenAlex budget
 
 Every service answer is cached in .cache/scholar/ (D23); --offline uses only the cache.
@@ -870,6 +873,123 @@ class Lit:
         return (a.get("family") or a.get("literal") or "?") + (" et al." if len(r["authors"]) > 1 else "")
 
     # ------------------------------------------------------------------ imports
+    # ------------------------------------------------------------------ the report's own list
+    def _match_entry(self, e: dict) -> dict:
+        """The registered record of one typed reference: {status, id, title, year, author,
+        source, why}. Status: sure, check (a person must compare) or none."""
+        title = str(e.get("title") or "")
+        fam = rec.norm_title(str(e.get("author") or ""))
+        tried = []
+
+        def judge(r: dict, how: str) -> dict:
+            names = [rec.norm_title(a.get("family") or a.get("literal") or "") for a in r["authors"]]
+            score = rec.similarity(r.get("title") or "", title) if title else 0.0
+            inside = rec.norm_title(r.get("title") or "") in rec.norm_title(str(e.get("text") or ""))
+            why = []
+            if not (score >= 0.9 or inside):
+                why.append(f"the title is different: {(r.get('title') or '?')[:90]!r}")
+            if e.get("year") and r.get("year") and abs(int(e["year"]) - int(r["year"])) > (0 if how == "title" else 1):
+                why.append(f"the record says {r['year']}, the report {e['year']}")
+            if fam and names and not any(fam in n or n in fam for n in names if n):
+                why.append(f"{e['author']!r} is not among its authors ({', '.join(n for n in names[:3])})")
+            if r.get("is_retracted"):
+                why.append("the work is RETRACTED")
+            ident = r.get("doi") or (f"arXiv:{r['arxiv']}" if r.get("arxiv") else r.get("openalex") or "")
+            return {"status": "check" if why else "sure", "id": ident, "title": r.get("title") or "",
+                    "year": r.get("year"), "by": how, **({"why": "; ".join(why)} if why else {})}
+
+        best = None
+        for kind, value in (("DOI", e.get("doi")), ("arXiv", f"arXiv:{e['arxiv']}" if e.get("arxiv") else "")):
+            if not value:
+                continue
+            try:
+                m = judge(self.resolve(str(value)), kind)
+            except (scholar.NotFound, ValueError):
+                tried.append(f"its {kind} ({value}) is not registered")
+                continue
+            if m["status"] == "sure":
+                return m
+            best = best or m
+        if title:
+            r = self.find_by_title(title)
+            if r is not None:
+                if r.get("doi"):
+                    try:
+                        r = self.resolve_doi(r["doi"])
+                    except scholar.NotFound:
+                        pass
+                m = judge(r, "title")
+                if tried or best:       # the report's own identifier is wrong or names another work
+                    m["status"] = "check"
+                    m["why"] = "; ".join(x for x in (*tried, best and f"its {best['by']} names another work: "
+                                                     f"{best['title'][:80]!r}", m.get("why")) if x)
+                return m
+        if best:
+            return best
+        return {"status": "none", "why": "; ".join(tried) or "no work with this title was found"}
+
+    def match(self, numbers: list[int] | None = None, add: bool = False, subject: str = "") -> int:
+        """Find the record of every entry of the report's own reference list and write what
+        was found beside it. With `add`: the sure ones, or the entries named, go in the bib
+        (as `add` does it) and get their key."""
+        import linker
+        path = self.paths["report_references"]
+        data = linker.load_list(path)
+        entries = data["entries"]
+        if not entries:
+            self.out(f"!! {path.name} has no entries: run `word.py references` first")
+            return 2
+        unknown = set(numbers or []) - {e["n"] for e in entries}
+        if unknown:
+            self.out(f"!! no entry {', '.join(map(str, sorted(unknown)))} in {path.name}")
+            return 2
+        bib = self.bib_entries()
+        left = 0
+        for e in entries:
+            if e.get("key") and e["key"] in bib:
+                continue
+            if numbers and e["n"] not in numbers:
+                left += 1
+                continue
+            same = self.bib_match(bib, {"doi": rec.norm_doi(e.get("doi")), "arxiv": rec.norm_arxiv(e.get("arxiv") or "")
+                                        if e.get("arxiv") else "", "title": e.get("title") or ""})
+            if same:
+                e["key"] = same
+                self.out(f"  [{e['n']}] in the bib as {same}")
+                continue
+            if not (add and (e.get("found") or {}).get("id")):
+                try:
+                    e["found"] = self._match_entry(e)
+                except scholar.ServiceError as x:
+                    self.out(f"!! [{e['n']}] {x}")
+                    left += 1
+                    continue
+            f = e["found"]
+            text = str(e.get("text") or "")[:80]
+            if add and f.get("id") and (f["status"] == "sure" or numbers):
+                self.add([f["id"]], subject, "cited in the students' report")
+                bib = self.bib_entries()
+                r = {"doi": rec.norm_doi(f["id"]) if f["id"].startswith("10.") else "",
+                     "arxiv": rec.norm_arxiv(f["id"]) if f["id"].lower().startswith("arxiv") else "",
+                     "title": f["title"]}
+                e["key"] = self.bib_match(bib, r)
+                left += not e["key"]
+                continue
+            left += 1
+            if f["status"] == "sure":
+                self.out(f"  [{e['n']}] sure, by {f['by']}: {f['title'][:80]} ({f['year']}), {f['id']}")
+            elif f["status"] == "check":
+                self.out(f"? [{e['n']}] {text}\n      found {f['title'][:80]!r} ({f['year']}), {f['id']}; {f['why']}")
+            else:
+                self.out(f"! [{e['n']}] {text}\n      {f['why']}")
+        linker.save_list(path, data)
+        done = sum(1 for e in entries if e.get("key"))
+        self.out(f"{done} of {len(entries)} entries have a bib key" + (
+            "" if not left else f"; {left} without. Sure ones: `match --add`. After the students compared a '?' entry "
+            "with its record: `match N --add`. For the others, add the source to the bib and write its key in "
+            f"{path.name}"))
+        return 1 if left else 0
+
     def import_bib(self, file: Path, subject: str) -> int:
         """Bring in another bib file. An entry whose work a registry holds is
         written again from its record (D25), keeping its key if it is free; an
@@ -1043,6 +1163,10 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("import-pdfs")
     s.add_argument("folder", type=Path)
     s.add_argument("--subject", default="")
+    s = sub.add_parser("match", help="the records of the references the report already lists")
+    s.add_argument("numbers", nargs="*", type=int, metavar="N")
+    s.add_argument("--add", action="store_true", help="put the sure ones (or entries N) in the bib")
+    s.add_argument("--subject", default="")
     sub.add_parser("budget")
     a = ap.parse_args(argv)
     try:
@@ -1081,6 +1205,8 @@ def main(argv: list[str] | None = None) -> int:
             return lit.import_bib(a.file, a.subject)
         if a.cmd == "import-pdfs":
             return lit.import_pdfs(a.folder, a.subject)
+        if a.cmd == "match":
+            return lit.match(a.numbers or None, a.add, a.subject)
         if a.cmd == "budget":
             return lit.budget()
     except scholar.BudgetExhausted as e:
