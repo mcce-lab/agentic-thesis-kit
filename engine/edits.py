@@ -830,6 +830,11 @@ def settle(proj, path: Path, visible: bool, accept: str | None, reject: str | No
         both = set(yes) & set(no)
         if both:
             raise EditError(f"T{min(both)} is both accepted and rejected")
+        for g in wl.reworded_in(doc) if yes and no else []:
+            if set(g) & set(yes) and set(g) & set(no):
+                raise EditError(f"{' and '.join(f'T{n}' for n in g)} are one change of wording: accept both to get the "
+                                "new words, or reject both to keep the old ones. One of each would leave both wordings "
+                                "in the text, or neither")
         close = pick(done, "C", n_c)
         if delete and delete.strip().lower() == "resolved":
             gone = [i for i in range(1, n_c + 1) if doc.Comments(i).Done]

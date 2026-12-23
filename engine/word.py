@@ -164,8 +164,13 @@ def cmd_comments(proj, a) -> int:
              "nothing was accepted, rejected or saved.", "",
              "| # | Kind | Under | Page | Who | Text | On |", "|---|---|---|---|---|---|---|"]
     for x in items:
-        cells = [x["id"], x["kind"] + (" (resolved)" if x.get("resolved") else ""), x["heading"], str(x["page"]), x["author"], x["text"][:300], x["on"][:120]]
+        on = x["on"][:120] or (f"one change of wording with {', '.join(x['with'])}" if x.get("with") else "")
+        cells = [x["id"], x["kind"] + (" (resolved)" if x.get("resolved") else ""), x["heading"], str(x["page"]),
+                 x["author"], x["text"][:300], on]
         lines.append("| " + " | ".join(c.replace("|", "\\|") for c in cells) + " |")
+    if any(x.get("with") for x in items):
+        lines += ["", "One change of wording is an insertion and a deletion together: accept both for the new words, "
+                      "reject both for the old ones."]
     text = "\n".join(lines) + "\n"
     print(text)
     if a.out:

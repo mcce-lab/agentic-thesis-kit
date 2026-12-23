@@ -461,9 +461,32 @@ def is_resolved(comment) -> bool:
         return False
 
 
+def reworded(spans: list[tuple[int, int, int]]) -> list[list[int]]:
+    """Which tracked changes are one change of wording. `spans`: (start, end, type) of each, in
+    Word's order. New words that touch deleted words replace them: the new wording needs both
+    accepted, the old one both rejected. Returns their numbers (T1 is 1), group by group."""
+    groups: list[list[int]] = []
+    last = None                                # the end of the change before, if it was of words
+    for n, (a, b, kind) in enumerate(spans, 1):
+        if kind not in (1, 2):                 # wdRevisionInsert, wdRevisionDelete
+            continue
+        if last is not None and a == last:
+            groups[-1].append(n)
+        else:
+            groups.append([n])
+        last = b
+    return [g for g in groups if len({spans[n - 1][2] for n in g}) == 2]
+
+
+def reworded_in(doc) -> list[list[int]]:
+    changes = [doc.Revisions(i) for i in range(1, doc.Revisions.Count + 1)]
+    return reworded([(r.Range.Start, r.Range.End, r.Type) for r in changes])
+
+
 def comments_and_changes(doc) -> list[dict]:
     """Every comment (C1, C2, ...) and tracked change (T1, T2, ...), in document order,
-    with its heading and page. The numbers are Word's own order of each.
+    with its heading and page. The numbers are Word's own order of each. `with`: the other
+    tracked changes that are one change of wording with this one.
     Reads only: nothing is accepted, rejected or saved."""
     out = []
     for i in range(1, doc.Comments.Count + 1):
@@ -472,11 +495,13 @@ def comments_and_changes(doc) -> list[dict]:
         out.append({"id": f"C{i}", "kind": "comment", "resolved": is_resolved(c), "start": scope.Start, "author": c.Author, "text": clean(c.Range.Text),
                     "on": clean(scope.Text), "heading": heading_above(scope),
                     "page": scope.Information(wdPageOfRange)})
+    partners = {n: [m for m in g if m != n] for g in reworded_in(doc) for n in g}
     for i in range(1, doc.Revisions.Count + 1):
         r = doc.Revisions(i)
         rng = r.Range
         out.append({"id": f"T{i}", "kind": REVISION_KINDS.get(r.Type, f"change type {r.Type}"), "start": rng.Start,
                     "author": r.Author, "text": clean(rng.Text), "on": "", "heading": heading_above(rng),
+                    "with": [f"T{m}" for m in partners.get(i, [])],
                     "page": rng.Information(wdPageOfRange)})
     return sorted(out, key=lambda x: x["start"])
 

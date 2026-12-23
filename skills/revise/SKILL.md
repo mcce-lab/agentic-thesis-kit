@@ -31,7 +31,7 @@ First read the rules: `py "${CLAUDE_PLUGIN_ROOT}/engine/supervisor.py" rules --f
 2. Record them with the `supervisor` skill (section 1): one record per exchange, in the supervisor's own words. A note that holds for the whole thesis ("write in the present tense", "every figure needs a source") becomes a rule, so that later chapters follow it too.
 3. Sort the notes with the students into: **wording** (you propose the text), **content** (needs a source, a figure or a new paragraph), **theirs** (a decision or a result only they have), and **to ask** (unclear, or it would change the template: a question for the supervisor).
 
-**Tracked changes** come next, because every later command refuses to run while one is open. Go through them with the students: `WORD settle --accept T1,T3 --reject T2` (or `--accept all`). The IDs are the ones `comments` printed; list them again after settling some.
+**Tracked changes** come next, because every later command refuses to run while one is open. Go through them with the students: `WORD settle --accept T1,T3 --reject T2` (or `--accept all`). A reworded phrase is an insertion **and** a deletion ("one change of wording with T5"): accept both for the new words, reject both for the old ones. The IDs are the ones `comments` printed; list them again after settling some.
 
 ## 3. Bring the formatting in line
 

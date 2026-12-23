@@ -420,6 +420,9 @@ def t10_comments(proj, visible):
         r = wl.content_range(p)
         r.Collapse(1)                                   # wdCollapseStart
         r.InsertAfter("Inserted words. ")
+        last = [w for w in p.Range.Words if w.Text.strip().isalpha()][-1]
+        old_word = last.Text.strip()
+        doc.Range(last.Start, last.Start + len(old_word)).Text = "Reworded"
         doc.TrackRevisions = False
     h0 = wl.sha256(c)
     with wl.WordSession(proj, visible=visible) as ws:
@@ -428,14 +431,31 @@ def t10_comments(proj, visible):
     kinds = [x["kind"] for x in items]
     com = next((x for x in items if x["kind"] == "comment"), {})
     ins = next((x for x in items if x["kind"] == "insertion"), {})
-    check("comments: one comment and one tracked insertion are listed", kinds.count("comment") == 1
-          and kinds.count("insertion") == 1, str(kinds))
+    check("comments: the comment, the insertion and the reworded word are listed", kinds.count("comment") == 1
+          and kinds.count("insertion") == 2 and kinds.count("deletion") == 1, str(kinds))
+    pair = [x for x in items if x.get("with")]
+    check("comments: the new word and the old one are one change of wording", len(pair) == 2
+          and {x["text"] for x in pair} == {old_word, "Reworded"}, str(pair))
     check("comments: the comment's text, the text it is on and its heading", com.get("text") ==
           "Shorten this paragraph." and anchor in com.get("on", "") and com.get("heading") == want_heading
           and want_heading != "(before the first heading)", f"{com} / heading {want_heading!r}")
     check("comments: the insertion's text and page", ins.get("text") == "Inserted words." and ins.get("page", 0) > 0,
           str(ins))
     check("comments: reading the file changed nothing", wl.sha256(c) == h0)
+    import edits
+    try:
+        edits.settle(proj, c, visible, pair[0]["id"], pair[1]["id"], None, None)
+        refused = False
+    except edits.EditError:
+        refused = True
+    check("settle: accepting one half of it and rejecting the other is refused", refused and wl.sha256(c) == h0)
+    edits.settle(proj, c, visible, "all", None, None, None)
+    with wl.WordSession(proj, visible=visible) as ws:
+        doc = ws.open(c, read_only=True)
+        text = wl.para_text(doc.Paragraphs(i[0]))
+        left = doc.Revisions.Count
+    check("settle: accepted together, the new word stands and the old one is gone",
+          left == 0 and "Reworded" in text and not text.rstrip(" .").endswith(old_word), text[-120:])
 
 
 def t11_every_chapter(proj, visible):

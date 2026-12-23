@@ -21,6 +21,16 @@ def taken_out(text, words):
     return text[:a] + text[b:]
 
 
+class TestReworded(unittest.TestCase):
+    def test_new_words_that_touch_deleted_ones(self):
+        ins, gone, look = 1, 2, 3                                   # Word's types: insert, delete, a property
+        self.assertEqual(edits.wl.reworded([(5, 9, gone), (9, 14, ins), (20, 25, ins)]), [[1, 2]])
+        self.assertEqual(edits.wl.reworded([(5, 9, ins), (9, 14, gone), (14, 16, ins)]), [[1, 2, 3]])
+        self.assertEqual(edits.wl.reworded([(5, 9, ins), (9, 12, look), (9, 14, gone)]), [[1, 3]])
+        self.assertEqual(edits.wl.reworded([(5, 9, gone), (10, 14, ins)]), [])       # a space between them
+        self.assertEqual(edits.wl.reworded([(5, 9, ins), (9, 14, ins)]), [])
+
+
 class TestLocate(unittest.TestCase):
     OUTLINE = types.SimpleNamespace(where=lambda start: "3.1", references=types.SimpleNamespace(start=5000))
 
