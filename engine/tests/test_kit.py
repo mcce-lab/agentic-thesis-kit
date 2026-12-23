@@ -27,6 +27,25 @@ def run(fn, **kw):
     return rc, buf.getvalue()
 
 
+class Checklist(unittest.TestCase):
+    def test_every_chapter_has_its_points(self):
+        with tempfile.TemporaryDirectory() as d:
+            ws = Path(d) / "ws"
+            run(kit.cmd_init, dir=str(ws), pack="liu-mcce", template=None, part="A", entry="fix",
+                member=[], supervisor=None, title=None)
+            self.assertTrue((ws / "drafts" / "edits").is_dir())
+            self.assertIn("`/thesis:revise`", (ws / "AGENTS.md").read_text(encoding="utf-8"))
+            rc, out = run(kit.cmd_checklist, path=str(ws), chapter="all")
+            self.assertEqual(rc, 0)
+            for n in range(1, 9):
+                self.assertIn(f"Chapter {n}, ", out)
+            self.assertNotIn("the profile lists nothing", out)
+            rc, out = run(kit.cmd_checklist, path=str(ws), chapter="4")
+            self.assertIn("so what?", out)
+            self.assertNotIn("Chapter 5", out)
+            self.assertEqual(run(kit.cmd_checklist, path=str(ws), chapter="12")[0], 1)
+
+
 class Init(unittest.TestCase):
     def test_init_for_the_entry_nothing(self):
         with tempfile.TemporaryDirectory() as d:

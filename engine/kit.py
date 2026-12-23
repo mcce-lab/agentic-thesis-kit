@@ -301,11 +301,13 @@ Report template: `{template}` from the kit's `{pack['id']}` pack.
 | `rules/project.md` | the students' own rules, in the same columns |
 | `ideas/` | topic candidates (`candidates.md`: each scored against the pack's topic checks, and the students' choice) and one-page summaries of the shortlist (`ideas/README.md`) |
 | `sources/references.bib` | every source the thesis cites, each checked against its registered record |
+| `sources/report-references.yaml` | the reference list of a report the students brought, each entry with the record and bib key found for it |
 | `sources/catalogue.csv` | every source considered: included, candidate or excluded, with the reason |
 | `sources/searches.md` | every literature search: date, words, filters, results |
 | `sources/papers/` | legal open-access PDFs of the sources, one folder per subject |
 | `notes/` | notes per source: exact numbers and where they are in the PDF (`notes/README.md`); the gap list `gaps.md`; the survey `survey.md` |
 | `drafts/` | chapter drafts in Markdown, in the kit's marker format (`drafts/README.md`), and the proposal `proposal.md` (never placed in the report) |
+| `drafts/edits/` | the agreed edits to chapters already in the report, one YAML file per round (`/thesis:revise`) |
 | `drafts/figures/` | the figures, each with its sidecar `NAME.fig.yaml`: its kind, description, and what it was made from |
 | `code/` | the students' code; `code/figures/`, one script per figure and the plotting style `thesis.mplstyle` |
 | `data/` | the data, kept out of git; `data/datasets.yaml` lists each dataset's source, licence, files' SHA-256 and whether it holds personal data |
@@ -317,7 +319,7 @@ Report template: `{template}` from the kit's `{pack['id']}` pack.
 | `log/meetings/` | one record per exchange with the supervisor (meeting, email, message, comments, what was sent), and the files the supervisor sent back, read-only (`log/meetings/README.md`) |
 | `log/questions.md` | questions for the supervisor: open, asked, answered or dropped |
 | `log/progress/` | one progress summary per week, every item with its evidence |
-| `log/checks/` | the reference checks of the report (`<date>-references-<name>.md`: every entry's link and record, every cited sentence) and the verdicts on the cited sentences, kept between checks (`verdicts.yaml`) |
+| `log/checks/` | the state of a report when it came in (`<date>-intake-<name>.md`), the before-and-after table of each round of edits (`<date>-edits-<name>.md`), what changed between two versions (`<date>-compare-...md`), the reference checks of the report (`<date>-references-<name>.md`: every entry's link and record, every cited sentence) and the verdicts on the cited sentences, kept between checks (`verdicts.yaml`) |
 | `.cache/` | text from PDFs, test copies, check reports (not versioned) |
 
 ## Rules
@@ -326,14 +328,14 @@ Report template: `{template}` from the kit's `{pack['id']}` pack.
 2. **The report changes only through the kit's Word engine**, which works through Word itself. Never edit a `.docx` file's internals, and never use a library that rewrites `.docx` files.
 3. **No invented sources or numbers.** Every citation is a key in `sources/references.bib` whose source was found and checked against its registered record (the kit's `lit.py add` writes the entry). Every number in the text comes from a source note or a recorded run: a result carries its run, `0.94 [RUN: E1/pca f1 mean]`, and result tables come from `experiments.py table`. A result that does not exist yet is `[AUTHORS: ...]`, never a guess. Flag anything not verified. Only legal open-access copies are downloaded.
 4. **Rules come in layers:** the template (the pack's profile and guide), the program (the pack's `rules.md`), the supervisor (`rules/supervisor.md`), the project (`rules/project.md`). A later layer narrows an earlier one. Before working, a skill reads the active rules meant for it: `supervisor.py rules --for SKILL`. If a supervisor or project rule would change the template, stop and ask the students.
-5. **Placed chapters belong to Word.** Once a chapter is placed in the report, change it in Word (or with the kit's engine), not by placing the draft again.
+5. **Chapters in the report belong to Word.** Once a chapter is in the report, change it there: with `/thesis:revise` (edits found, checked and applied in place) or by hand in Word, not by placing a draft again. The students' original files are never changed.
 6. **The students send every message.** The kit drafts messages to the supervisor; it never sends one.
 7. **Write plainly:** clear English, short sentences, defined terms, exact numbers. No tricks against AI detectors.
 8. **Log every change** in `log/CHANGELOG.md` with its date.
 
 ## The kit
 
-- In Claude Code: `/thesis:status` (where things stand), `/thesis:ideate` (topic candidates, checked, for the first supervisor meeting), `/thesis:proposal` (the proposal and its first sources), `/thesis:literature` (find, check, file and note sources), `/thesis:audit` (check sources and claims, and the report's references and links), `/thesis:write` (a chapter from sources), `/thesis:report` (place, check, snapshot, PDF), `/thesis:supervisor` (what the supervisor said or sent: records, rules, questions; what to send next), `/thesis:progress` (the week's summary, with evidence), `/thesis:experiments` (the plan, datasets, recorded runs and result tables), `/thesis:figures` (figures made by scripts or drawn, each with its record), `/thesis:doctor` (Word, Python, packages).
+- In Claude Code: `/thesis:status` (where things stand), `/thesis:ideate` (topic candidates, checked, for the first supervisor meeting), `/thesis:proposal` (the proposal and its first sources), `/thesis:literature` (find, check, file and note sources), `/thesis:audit` (check sources and claims, and the report's references and links), `/thesis:write` (a chapter from sources), `/thesis:report` (place, check, snapshot, PDF), `/thesis:revise` (a report the students already have, and the supervisor's notes on it: its state, live citations and captions, edits in place, what changed), `/thesis:supervisor` (what the supervisor said or sent: records, rules, questions; what to send next), `/thesis:progress` (the week's summary, with evidence), `/thesis:experiments` (the plan, datasets, recorded runs and result tables), `/thesis:figures` (figures made by scripts or drawn, each with its record), `/thesis:doctor` (Word, Python, packages).
 - The pack used here, when this workspace was made: `{pack_dir}` (its `rules.md`, and its template's `guide.md` and `profile.yaml`).
 """
 
@@ -540,7 +542,7 @@ def cmd_init(a) -> int:
     prof = workspace.load_profile(pdir, template)
     today = dt.date.today().isoformat()
     w = Writer(root)
-    for f in ("ideas", "sources/papers", "notes", "drafts/figures", "report/template", "report/versions",
+    for f in ("ideas", "sources/papers", "notes", "drafts/figures", "drafts/edits", "report/template", "report/versions",
               "rules", "log/meetings", "log/progress", "log/checks", "code/figures", "data", "experiments/runs",
               ".cache"):
         w.folder(f)
@@ -626,6 +628,16 @@ def cmd_status(a) -> int:
     if rep.exists():
         when = dt.datetime.fromtimestamp(rep.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
         print(f"report: {rep.name}, last saved {when}")
+        if sha256(rep) == proj.profile.sha256:
+            print("  note: it is still the empty template" + (
+                "; take the students' report in with the `revise` skill (word.py intake FILE)"
+                if cfg.get("entry") == "fix" else ""))
+        intakes = sorted(paths["checks"].glob("*-intake-*.md")) if paths["checks"].exists() else []
+        if intakes:
+            print(f"last intake: {intakes[-1].name} (what the report needed when it was read, in order)")
+        rounds = sorted(paths["checks"].glob("*-edits-*.md")) if paths["checks"].exists() else []
+        if rounds:
+            print(f"rounds of edits: {len(rounds)}, last: {rounds[-1].name}")
     locks = list(rep.parent.glob("~$*")) if rep.parent.exists() else []
     if locks:
         print(f"  note: lock file {locks[0].name}: the report may be open in Word")
@@ -729,6 +741,31 @@ def results_status(sw) -> list[str]:
     return out
 
 
+def cmd_checklist(a) -> int:
+    """What the template asks of a chapter, point by point, to go through it with."""
+    import workspace
+    profile = workspace.load(Path(a.path)).profile
+    chapters = {str(c["number"]): (f"Chapter {c['number']}, {c['title']}", c) for c in profile.get("chapters", [])}
+    front = {k: (v["title"], v) for k, v in (profile.get("front_matter") or {}).items()}
+    which = str(a.chapter).lower()
+    if which == "all":
+        wanted = [*chapters.values(), *front.values()]
+    elif which in chapters or which in front:
+        wanted = [(chapters | front)[which]]
+    else:
+        print(f"nothing called {a.chapter!r}; there are {', '.join([*chapters, *front])}, or all")
+        return 1
+    for title, c in wanted:
+        print(f"{title}: what the template {profile.id} asks")
+        for n, ask in enumerate(c.get("asks") or ["(the profile lists nothing)"], 1):
+            print(f"  [ ] {n}. {ask}")
+        if c.get("sections"):
+            print(f"  Its sections in the template: {'; '.join(c['sections'])}")
+        print()
+    print("Answer each point yes, no, or not applicable, with the place in the text that shows it.")
+    return 0
+
+
 def open_supervisor(a):
     sys.stdout.reconfigure(encoding="utf-8")
     sys.path.insert(0, str(ENGINE))
@@ -753,7 +790,7 @@ def cmd_update(a) -> int:
     import workspace
     root, cfg = sw.root, sw.config
     plan: list[tuple[str, object]] = []          # (what it does, how)
-    for rel in ("ideas", "log/meetings", "log/progress", "log/checks", "rules", "code/figures", "data",
+    for rel in ("ideas", "drafts/edits", "log/meetings", "log/progress", "log/checks", "rules", "code/figures", "data",
                 "experiments/runs"):
         if not (root / rel).exists():
             plan.append((f"make {rel}/", lambda rel=rel: (root / rel).mkdir(parents=True, exist_ok=True)))
@@ -800,7 +837,7 @@ def cmd_update(a) -> int:
         plan.append((f"set kit_version to {kit_version()} in thesis.yaml (was {cfg.get('kit_version')})", setv))
     print(f"workspace: {root} (made with kit {cfg.get('kit_version')}, this kit is {kit_version()})")
     brief_file = root / "AGENTS.md"
-    if not a.brief and brief_file.exists() and "log/checks/" not in brief_file.read_text(encoding="utf-8"):
+    if not a.brief and brief_file.exists() and "/thesis:revise" not in brief_file.read_text(encoding="utf-8"):
         print("  note: AGENTS.md (the brief for agents) predates this kit's skills; `--brief` rewrites it "
               "(the old one is saved in .cache/)")
     if not plan:
@@ -840,6 +877,10 @@ def main() -> int:
     s = sub.add_parser("status", help="where the workspace stands")
     s.add_argument("--workspace")
     s.set_defaults(fn=cmd_status)
+    s = sub.add_parser("checklist", help="what the template asks of a chapter, point by point")
+    s.add_argument("--chapter", required=True, metavar="N|abstract|abbreviations|appendices|all")
+    s.add_argument("--path", default=".", help="the workspace (default: here)")
+    s.set_defaults(fn=cmd_checklist)
     s = sub.add_parser("progress", help="one week's facts, each with its evidence (D42)")
     s.add_argument("--week", help="like 2026-W49 (default: this week)")
     s.add_argument("--write", action="store_true", help="make log/progress/WEEK.md's skeleton (never overwrites)")
