@@ -1,6 +1,6 @@
 {
   "name": "thesis",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "displayName": "Agentic Thesis Kit",
   "description": "Guides students through a thesis: the topic and the proposal, sources, experiments and figures, writing, the report in the university's Word template, a report they already have with their supervisor's notes on it, and the supervisor's feedback and weekly progress, with checks at every step.",
   "author": {

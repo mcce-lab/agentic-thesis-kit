@@ -4,6 +4,16 @@ All notable changes to this project are listed here, newest first. The format fo
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-23
+
+### Fixed
+
+- A reworded phrase in a report with tracked changes is an insertion and a deletion. `word.py comments` now says which ones belong together, and `word.py settle` refuses to accept one and reject the other, which would leave both wordings in the text, or neither (2026-12-23, found in a try of the released 0.7.0). The `revise` skill says how to settle them.
+
+### Changed
+
+- The plugin's version is 0.7.1 (2026-12-23).
+
 ## [0.7.0] - 2026-12-23
 
 A report the students already have can now be taken in, brought in line with the template and revised in place, and the pack holds every rule the template's own text gives.

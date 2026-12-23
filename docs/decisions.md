@@ -398,7 +398,7 @@ Reason: many students come with chapters written and notes to answer, not with a
 
 ## D64. Tracked changes are settled first (2026-12-23)
 
-Every command that changes a report refuses to run while a tracked change is open. The students accept or reject each one by its ID (`word.py settle`). Comments may stay: an edit names the comment it answers, which is then marked as resolved, and comments are deleted only on request.
+Every command that changes a report refuses to run while a tracked change is open. The students accept or reject each one by its ID (`word.py settle`). An insertion that touches a deletion is one change of wording, so both are accepted or both rejected. Comments may stay: an edit names the comment it answers, which is then marked as resolved, and comments are deleted only on request.
 
 Reason: with open changes, the text Word shows is two texts at once, so no edit can be found or checked reliably. Which change to accept is the students' decision, not the kit's.
 

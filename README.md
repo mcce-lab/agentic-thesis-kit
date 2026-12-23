@@ -26,7 +26,7 @@ An open-source kit of agent skills, packaged as a Claude Code plugin, for studen
 
 Every step ends with a check. A citation points to a source the kit found and verified, a number in a draft matches its source or the experiment run that produced it, and the report is audited against the template, and its references and citations against their sources, before it is handed in. The choices and the judgement stay with the students.
 
-The current release is **0.7.0**. It runs on Windows with desktop Microsoft Word and ships with a pack for the M.S. in Computer and Communication Engineering (MCCE) at Lebanese International University. A complete [demo thesis](examples/demo-thesis/) shows every skill's output, and the [kit's page on the MCCE site](https://mcce.khaledsaeed.tech/thesis/kit) walks through the stages, the setup and the common questions.
+The current release is **0.7.1**. It runs on Windows with desktop Microsoft Word and ships with a pack for the M.S. in Computer and Communication Engineering (MCCE) at Lebanese International University. A complete [demo thesis](examples/demo-thesis/) shows every skill's output, and the [kit's page on the MCCE site](https://mcce.khaledsaeed.tech/thesis/kit) walks through the stages, the setup and the common questions.
 
 ## What it does
 
