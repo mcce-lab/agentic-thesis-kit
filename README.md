@@ -22,15 +22,15 @@
 
 <p align="center"><sub>Part of <a href="https://github.com/mcce-lab">MCCE Lab</a></sub></p>
 
-An open-source kit of agent skills, packaged as a Claude Code plugin, for students writing a thesis. It finds and checks topic ideas, writes the proposal, searches and verifies the literature, drafts chapters from checked sources, records experiments and makes figures from them, keeps the supervisor's feedback as rules, and builds the report in the university's own Word template, with Word itself doing every style, caption, cross-reference and reference.
+An open-source kit of agent skills, packaged as a Claude Code plugin, for students writing a thesis. It finds and checks topic ideas, writes the proposal, searches and verifies the literature, drafts chapters from checked sources, records experiments and makes figures from them, keeps the supervisor's feedback as rules, and builds the report in the university's own Word template (or takes in and revises the one the students already have), with Word itself doing every style, caption, cross-reference and reference.
 
 Every step ends with a check. A citation points to a source the kit found and verified, a number in a draft matches its source or the experiment run that produced it, and the report is audited against the template, and its references and citations against their sources, before it is handed in. The choices and the judgement stay with the students.
 
-The current release is **0.6.0**. It runs on Windows with desktop Microsoft Word and ships with a pack for the M.S. in Computer and Communication Engineering (MCCE) at Lebanese International University. A complete [demo thesis](examples/demo-thesis/) shows every skill's output, and the [kit's page on the MCCE site](https://mcce.khaledsaeed.tech/thesis/kit) walks through the stages, the setup and the common questions.
+The current release is **0.7.0**. It runs on Windows with desktop Microsoft Word and ships with a pack for the M.S. in Computer and Communication Engineering (MCCE) at Lebanese International University. A complete [demo thesis](examples/demo-thesis/) shows every skill's output, and the [kit's page on the MCCE site](https://mcce.khaledsaeed.tech/thesis/kit) walks through the stages, the setup and the common questions.
 
 ## What it does
 
-A student can start at any point: with nothing yet, with an idea, with a reading list, or with only the report left to write.
+A student can start at any point: with nothing yet, with an idea, with a reading list, with only the report left to write, or with a report that is partly written and has the supervisor's notes on it.
 
 | Skill | Starts from | Gives you |
 |---|---|---|
@@ -43,6 +43,7 @@ A student can start at any point: with nothing yet, with an idea, with a reading
 | `experiments` | the research questions, the data and the students' code | a plan written before the runs, a register of datasets with their licences and hashes, every run recorded (failed ones too), results tables made from the runs, and a check that every result in the text matches its run |
 | `figures` | the recorded runs, a design, the students' own drawings | plots made by scripts in the template's font and size, diagrams scripted or drawn, each with a record of what it was made from, and a check for stale, blurry, uncredited or unused figures |
 | `report` | finished drafts | the report in the university's Word template: styles, captions, cross-references and the reference list done by Word, then audited, with PDF pages to look at and dated snapshots |
+| `revise` | a Word report written without the kit, or the supervisor's notes on a chapter already in the report | the state the report is in and what to do in which order; the template's styles; typed citations, captions and numbers turned into ones Word keeps up to date; the agreed edits applied in place, with a before-and-after table for the supervisor. The original file is never changed |
 | `supervisor` | meetings, emails, messages, a report returned with comments | one record per exchange, the open questions and actions, and feedback turned into rules the other skills follow; before a meeting, what to send and a draft message for the students to send |
 | `progress` | what the workspace logged | the week's progress summary, every item with its evidence, which doubles as the next meeting's agenda |
 | `status` | the workspace | where the thesis stands, what is left for the current part, and what to do next |
@@ -76,7 +77,11 @@ A workspace made by an earlier version keeps working. `/thesis:status` suggests 
 
 ### Other agents
 
-The skills follow the open [Agent Skills](https://agentskills.io) format, so other agents can use them with `npx skills add mcce-lab/agentic-thesis-kit`. That route installs the skills without the kit's `engine/` folder and without the Claude Code safety hook, so the skills that call the engine (`ideate`, `proposal`, `literature`, `audit`, `report`, `supervisor`, `progress`, `experiments` and `figures`) need the plugin install.
+The skills follow the open [Agent Skills](https://agentskills.io) format, so other agents can use them with `npx skills add mcce-lab/agentic-thesis-kit`. That route installs the skills without the kit's `engine/` folder and without the Claude Code safety hook, so the skills that call the engine (`ideate`, `proposal`, `literature`, `audit`, `report`, `revise`, `supervisor`, `progress`, `experiments` and `figures`) need the plugin install.
+
+### Bringing a report you already have
+
+Make an empty folder, type `/thesis:start` and choose "I have a report to fix". Then `/thesis:revise` asks for the Word file and the supervisor's notes in whatever form you have them (comments in the file, an email, a photo). Close the report in Word while the kit works on it. The kit works on a copy, shows every change before it makes it, and keeps the file you brought as a read-only snapshot.
 
 ## Demo thesis
 

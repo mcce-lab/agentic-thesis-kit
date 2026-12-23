@@ -389,3 +389,45 @@ Reason: a script finds a number, but only reading tells whether a sentence says 
 The report of the check is `log/checks/<date>-references-<name>.md`, versioned with the workspace: a summary, what needs attention, the citations' consistency (every entry cited, every citation resolved and showing its entry's number, numbered by first citation and grouped in ascending order in a numbered style, no source listed twice), notes, every reference with every check, and every citation by chapter with its verdict, the correct items too. It ends with `RESULT: PASS` or `RESULT: ATTENTION: N item(s)`. The run's working data (the inventory, the worksheet, the claims without a verdict, the pages opened) stays in `.cache/refcheck/<name>/`. Run it before a report goes to the supervisor and after references are added.
 
 Reason: a report that lists only faults cannot show what was checked; one that lists everything is the record the students can show. The working data is large and can be made again, so it stays out of git.
+
+## D63. A report the students already have is taken in, never converted (2026-12-23)
+
+A new skill, `revise`, takes in a Word report written without the kit. `word.py intake` reads it and says what state it is in and what to do, in order; `word.py adopt` keeps the file as a read-only snapshot and works on a copy. If the report is built on the university's template, it is repaired in place. If not, its chapters are written out as drafts (D68) and placed in a fresh copy of the template; a foreign document is never turned into the template by copying styles over.
+
+Reason: many students come with chapters written and notes to answer, not with an empty folder. Their file is the only copy of their work, so it is kept as it came. A template's page setup, sections, numbering and styles cannot be rebuilt reliably inside another document.
+
+## D64. Tracked changes are settled first (2026-12-23)
+
+Every command that changes a report refuses to run while a tracked change is open. The students accept or reject each one by its ID (`word.py settle`). Comments may stay: an edit names the comment it answers, which is then marked as resolved, and comments are deleted only on request.
+
+Reason: with open changes, the text Word shows is two texts at once, so no edit can be found or checked reliably. Which change to accept is the students' decision, not the kit's.
+
+## D65. `tidy` changes the style, never the text (2026-12-23)
+
+`word.py tidy` touches only the students' own paragraphs, found as the audit finds them. It sets the template's style by what the paragraph is (text, bullet, picture, table cell) and removes hand-made formatting, but keeps emphasis. What it cannot be sure of (a bold line that may be a heading, a numbered list) is listed for the students. The text before and after is compared, and nothing is saved if it differs.
+
+Reason: wrong styles are the most common fault in a report written by hand, and the easiest to repair without a decision. Guessing headings is not.
+
+## D66. Typed numbers become live only when their target is certain (2026-12-23)
+
+`word.py link` converts a typed citation only when every entry it names has a key in the bib, whose record was found by `lit.py match` or given by the students, and a typed figure, table, section or chapter number only when exactly one target has it. Figure and section numbers it is unsure of are listed. For citations it is all or none: if one would keep its old number while the list is numbered anew, nothing is changed. The reference list is then written from the bib, in order of first citation, and every paragraph must cite the same sources as before. Another program's citations (Zotero, Mendeley, EndNote, Word) stay with that program unless the students hand them over.
+
+Reason: a wrong link is worse than a typed number, because it looks checked. An entry with no record is a warning in itself: it may not exist.
+
+## D67. Edits are written down, agreed, and applied all or none (2026-12-23)
+
+Changes to a chapter in the report are written in a YAML file in `drafts/edits/`, each with the note it answers. `word.py revise` finds each text exactly once, shows the before and after, changes only the words that differ, and saves only if every edited paragraph reads as asked and no other paragraph changed. It leaves a before-and-after table in `log/checks/`.
+
+Reason: once a chapter is in Word, Word is its master, so placing a draft again would lose comments and later changes. A file of edits can be read before it is applied, and the table shows the supervisor how each note was answered.
+
+## D68. A chapter can be written out, for reading and checking (2026-12-23)
+
+`word.py export` writes a chapter of the report in the draft format. While the chapter is in the report, the export is only for the checks that read drafts (claims, overlap) and for reading; it says so in its first lines. For a report that is not built on the template, the exports are the drafts that are then placed.
+
+Reason: the claims and overlap checks read Markdown, and students with a finished chapter in Word had no draft to check.
+
+## D69. The template's own text is a checklist (2026-12-23)
+
+What the template asks of each chapter is kept in its profile as short points (`asks:`), which `kit.py checklist` prints and the skills go through with the students. The title page's placeholders are in the profile too, for `word.py title-page`. The kit answers no point by itself.
+
+Reason: the guide explains the rules, but a list of points shows which are missing. Whether a point is met is a judgement about the content.

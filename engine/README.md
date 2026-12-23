@@ -42,6 +42,11 @@ The rest of this section is about the Word engine.
 | `place_draft.py` | Places a Markdown chapter draft into the report (see its docstring for the markers) |
 | `audit.py` | The read-only audit against the template (below) |
 | `xrefs.py` | The read-only link check (below) |
+| `docmap.py` | A document's text as Word shows it, with every character's position, its fields, the outline, and what was typed by hand where Word should make a field. The files below read through it |
+| `intake.py` | `intake`, `adopt`, `export` and `title-page` |
+| `linker.py` | `references`, `tidy` and `link` |
+| `edits.py` | `revise` and `settle`; the format of an edits file is in its docstring |
+| `compare.py` | `compare` |
 | `selftest.py` | Checks on copies of a pack's template; run after any change here, and for every new template |
 | `tests/` | The self-test's bibliography (two real papers), figure and test drafts; the unit tests (`test_*.py`) and their recorded service answers (`fixtures/lit/`) |
 | `inventory.py`, `links.py`, `refcheck.py` | The reference check (below) |
@@ -66,10 +71,28 @@ py engine/word.py xrefs [PATH] [--out FILE]
 py engine/word.py check [PATH]                          # audit and link check; both must pass
 py engine/word.py pdf OUT.pdf [PATH] [--pages 3-5 | --chapter N] [--png DIR]
 py engine/word.py text OUT.txt [PATH]                   # the main text, read-only (overlap check)
-py engine/word.py comments FILE [--out FILE]            # comments and tracked changes, read-only
+py engine/word.py comments [FILE] [--out FILE]          # comments and tracked changes, read-only
 py engine/word.py snapshot --label ch1 [--note "..."]   # a read-only copy in report/versions/
 py engine/selftest.py --pack PACK [--template ID] [--hidden] [--only 1,9]
 ```
+
+For a report the students already have (the `revise` skill, D63–D68):
+
+```powershell
+py engine/word.py intake [FILE] [--out FILE]            # its state and what to do, in order; read-only
+py engine/word.py adopt FILE [--replace | --keep-only]  # a read-only snapshot, and a copy as the report
+py engine/word.py settle [PATH] [--accept T1,T3|all] [--reject T2|all] [--resolve C1|all] [--delete-comments C1|resolved|all]
+py engine/word.py tidy [PATH] [--dry-run]               # the template's styles; hand-made formatting off
+py engine/word.py references [PATH]                     # its reference entries -> sources/report-references.yaml
+py engine/lit.py match [N ...] [--add] [--subject S]    # each entry's registered record; the sure ones into the bib
+py engine/word.py link [PATH] [--dry-run] [--only captions|citations|numbers] [--skip IDS] [--unlink-manager]
+py engine/word.py revise EDITS.yaml [PATH] [--dry-run] [--out FILE]
+py engine/word.py export [PATH] --chapter N|all [--out DIR]     # chapters as Markdown drafts; read-only
+py engine/word.py title-page [PATH] [--set ID=TEXT] [--dry-run] [--approval-own-page]
+py engine/word.py compare OLD [NEW] [--out FILE] [--marked OUT.docx]
+```
+
+`settle`, `tidy`, `link` and `revise` each compare the whole text before and after, and save only if nothing changed that should not have. All but `settle` refuse to run while a tracked change is open (D64).
 
 Put `--hidden` before the command (`word.py --hidden check`) to run without showing the Word window. `pdf --pages` counts physical pages from the title page, not the printed page numbers.
 
@@ -89,6 +112,7 @@ It aligns the document's paragraphs with the template's (by style and text, with
 | 6 | Highlighted text: expected in unchanged template placeholders, a violation in new text |
 | 7 | Fields showing "Error!": the template's own expected ones are listed as expected |
 | 8 | New captions have a SEQ field; no typed figure, table, section, chapter or citation numbers |
+| 9 | Tracked changes still open, comments left in the file, change tracking left on (warnings) |
 
 It cannot judge how pages look (export a PDF and look), whether a figure is explained in the text, or whether a cross-reference points to the right item.
 
@@ -101,6 +125,7 @@ It cannot judge how pages look (export a PDF and look), whether a figure is expl
 3. Every reference entry is cited, and the list is in order of first citation (if not: `sync-refs`).
 4. The table of contents and the lists of figures and tables match the headings and captions.
 5. Every citation group is in ascending order (if not: `sort-cites`).
+6. No citation, caption or number is typed by hand, which it could not follow (if so: `link`).
 
 It also prints which chapter refers to which, for a review by eye. It changes nothing.
 

@@ -69,7 +69,7 @@ Run the checks that apply, and include their results in your pull request:
 |---|---|
 | Any change | `py -m unittest discover -s engine/tests` |
 | The plugin's layout, a skill's front matter or the hook | `claude plugin validate .` |
-| The Word engine, a template profile or a pack's template | `py engine/selftest.py --hidden` (about 30 minutes; Word must be installed) |
+| The Word engine, a template profile or a pack's template | `py engine/selftest.py --hidden` (up to an hour; `--only 5,13` runs those groups; Word must be installed) |
 | A skill's behaviour | the skill run on a new workspace, or on a copy of the demo thesis, with the engine checks it ends with |
 | Documentation or community files only | accuracy, local links and syntax |
 

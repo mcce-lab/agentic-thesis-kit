@@ -1,6 +1,6 @@
 # Design
 
-Status: describes the kit as released in v0.6.0 (2026-12-14); first written 2026-12-06. Settled points are logged in [`decisions.md`](decisions.md); section 14 lists what comes after v0.6, and section 15 the open questions.
+Status: describes the kit as released in v0.7.0 (2026-12-23); first written 2026-12-06. Settled points are logged in [`decisions.md`](decisions.md); section 14 lists what comes after v0.6, and section 15 the open questions.
 
 ## 1. Goal
 
@@ -70,7 +70,8 @@ Every rule has an ID and a source (the template, a syllabus, a meeting date), so
 | `literature` | a topic and research questions | papers filed by subject, a catalogue, bib entries, notes with exact numbers and where they are in each PDF, a list of gaps, a survey report | a folder of PDFs, a BibTeX or Zotero export |
 | `audit` | a set of sources, or the report | checks that each source exists, its venue is right, its claims match the text, and how much of the field the set covers; for the report (D58), every entry's link, landing page and record (D60) and every cited sentence against its source, with verdicts kept between checks (D61), in a dated report in `log/checks/` (D62) | — |
 | `write` | an outline, sources, bib entries | chapter drafts in Markdown that went through: draft from sources, verify, edit for reading, overlap check | text the students already wrote |
-| `report` | drafts and a template profile | the report in Word, the audit and link-check results, snapshots, a PDF | a report already half written (audited against the template first) |
+| `report` | drafts and a template profile | the report in Word, the audit and link-check results, snapshots, a PDF | a report already half written (through `revise`) |
+| `revise` | a report in Word, with or without the kit's help, and the notes on it | the report's state and an ordered list of what it needs (D63); tracked changes settled (D64); the template's styles (D65); live citations, captions and numbers (D66); agreed edits applied in place, with a before-and-after table (D67); what changed between two versions; a chapter written out for the checks (D68) | a report not built on the template, as drafts |
 | `supervisor` | meetings, emails, messages, transcripts of voice messages, a report returned with comments | one record per exchange in `log/meetings/` (D38); rules in `rules/supervisor.md` with their scope, check and history (D39); questions in `log/questions.md` (D40); settings in `thesis.yaml` only with the students' agreement; before an exchange, what to send and a draft message the students send themselves (D43) | old notes or emails, one exchange at a time |
 | `progress` | the logs, the records, git commits | a weekly summary in `log/progress/`, every item with its evidence (D42); the next meeting's agenda | — |
 | `experiments` | the research questions, the chosen topic's data, baseline and method, the students' code | a plan in `experiments/plan.md` written before the runs (D47); the datasets' register `data/datasets.yaml` (D46); one read-only folder per run with its command, commit, data hashes, environment and metrics (D48); result tables from the runs, and a check that every result number in the drafts matches its run (D49) | runs made elsewhere, with what is not known marked `unknown` |
@@ -123,7 +124,7 @@ Students install the kit once and keep their thesis in a separate folder; they d
 ## 9. The report module on Windows
 
 - Drives the installed desktop Microsoft Word through COM (pywin32). Each run starts its own Word process and quits only that process, so the student's open documents are never touched. It saves only when a whole operation succeeds, and refuses to open the template or a snapshot for editing.
-- **Operations:** place a Markdown draft (headings, paragraphs, bullets, figures, tables, captions, cross-references, citations, abbreviations); audit the document against the template profile (styles, direct formatting, heading outline, captions, highlighted placeholders, field errors); check every link across the report (each cross-reference resolves, each figure and table is cited, references in order of first citation, contents and lists in sync, citation groups in ascending order); build the reference list from the bib in the pack's citation style; update all fields; export a PDF and page images for a visual check; save a snapshot with its hash.
+- **Operations:** place a Markdown draft (headings, paragraphs, bullets, figures, tables, captions, cross-references, citations, abbreviations); audit the document against the template profile (styles, direct formatting, heading outline, captions, highlighted placeholders, field errors); check every link across the report (each cross-reference resolves, each figure and table is cited, references in order of first citation, contents and lists in sync, citation groups in ascending order); build the reference list from the bib in the pack's citation style; read a report written without the kit, set its styles, and turn typed citations, captions and numbers into live ones (D63–D66); apply a file of edits in place, all or none (D67); write a chapter out as a draft (D68); compare two versions; fill the title page; update all fields; export a PDF and page images for a visual check; save a snapshot with its hash.
 - **Everything that is a name or a format comes from the template profile.** No style name, caption format or chapter title is written in the code.
 - **A self-test** runs every operation on a copy of the pack's template, so a pack is proven before a student relies on it.
 - **A new template:** `onboard-template` reads an unfamiliar `.docx` (its styles, sample captions, page setup, chapter headings and instruction text) and drafts a profile and a guide for a person to check. The self-test then runs on it.
@@ -155,7 +156,7 @@ report:                  # the supervisor and project layers (D17)
   table_design: null     # or {style: <a Word table style>, options: {...}}
 ```
 
-Folders: `ideas/` (`candidates.md`, every topic candidate with its checks and the students' choice; one `<slug>.md` summary per shortlisted candidate (D29)), `sources/` (`references.bib`; `catalogue.csv`, every source considered (D24); `searches.md`, the search log; `papers/<subject>/<key>.pdf` (D26)), `notes/` (one note per source, `gaps.md`, `survey.md` (D28)), `drafts/` (Markdown chapter drafts, the proposal `proposal.md` (D32), `figures/` with each figure's sidecar `<name>.fig.yaml` (D51)), `code/` (the students' code; `code/figures/`, one script per figure and `thesis.mplstyle` (D46, D52)), `data/` (ignored by git; `datasets.yaml`, each dataset's source, licence, hashes and whether it holds personal data (D46)), `experiments/` (`plan.md` (D47); `runs/`, one read-only folder per run (D48)), `report/` (`thesis.docx`, a read-only `template/` copy (D18), read-only snapshots in `versions/`, `VERSIONS.md`), `rules/` (`supervisor.md`, `project.md`: rules with their scope, check, source and status (D39)), `log/` (`CHANGELOG.md`; `meetings/`, one record per exchange with the supervisor and the files the supervisor sent back (D38); `questions.md` (D40); `progress/`, one summary per week (D42); `checks/`, the reports of the reference check and its verdicts (D61, D62)) and `.cache/` (not versioned: the text of papers, cached service answers, check reports). `paths:` in `thesis.yaml` may move any of them.
+Folders: `ideas/` (`candidates.md`, every topic candidate with its checks and the students' choice; one `<slug>.md` summary per shortlisted candidate (D29)), `sources/` (`references.bib`; `catalogue.csv`, every source considered (D24); `searches.md`, the search log; `report-references.yaml`, the reference list of a report the students brought (D66); `papers/<subject>/<key>.pdf` (D26)), `notes/` (one note per source, `gaps.md`, `survey.md` (D28)), `drafts/` (Markdown chapter drafts, the proposal `proposal.md` (D32), `edits/`, one YAML file per round of edits (D67), `figures/` with each figure's sidecar `<name>.fig.yaml` (D51)), `code/` (the students' code; `code/figures/`, one script per figure and `thesis.mplstyle` (D46, D52)), `data/` (ignored by git; `datasets.yaml`, each dataset's source, licence, hashes and whether it holds personal data (D46)), `experiments/` (`plan.md` (D47); `runs/`, one read-only folder per run (D48)), `report/` (`thesis.docx`, a read-only `template/` copy (D18), read-only snapshots in `versions/`, `VERSIONS.md`), `rules/` (`supervisor.md`, `project.md`: rules with their scope, check, source and status (D39)), `log/` (`CHANGELOG.md`; `meetings/`, one record per exchange with the supervisor and the files the supervisor sent back (D38); `questions.md` (D40); `progress/`, one summary per week (D42); `checks/`, the state of a report when it came in (D63), the table of each round of edits (D67), the comparisons, and the reports of the reference check and its verdicts (D61, D62)) and `.cache/` (not versioned: the text of papers, cached service answers, check reports). `paths:` in `thesis.yaml` may move any of them.
 
 ## 11. Packs and template profiles
 
@@ -166,7 +167,8 @@ packs/liu-mcce/
   rules.md             program rules, each with an ID and a source
   templates/cce-2025-2026/
     template.docx      the university's file, unchanged (not under the Apache licence; see NOTICE)
-    profile.yaml       styles, captions, chapters, page setup, the file's SHA-256
+    profile.yaml       styles, captions, chapters and what the template asks of each (D69), the title page's
+                       placeholders, page setup, the file's SHA-256
     guide.md           what each part of the template asks for, for people and agents
 ```
 
@@ -235,7 +237,7 @@ figures:
 
 A pack without these blocks gets the kit's defaults (`engine/ideas.py`, `engine/supervisor.py`, `engine/figures.py`).
 
-**Switching templates:** add a new folder under `templates/`, check it with the self-test, and set `template:` in `thesis.yaml`. Moving a report that is already placed into a new template is an open question (section 15).
+**Switching templates:** add a new folder under `templates/`, check it with the self-test, and set `template:` in `thesis.yaml`. Moving a report that is already placed into a new template goes through its chapters written out as drafts (D68; section 15).
 
 ## 12. Integrity and privacy
 
@@ -270,13 +272,14 @@ A pack without these blocks gets the kit's defaults (`engine/ideas.py`, `engine/
 | **0.4 Supervisor and progress** | `supervisor`, `progress` (plan: [`plan-v0.4.md`](plan-v0.4.md)) | meeting notes become rules the other modules follow |
 | **0.5 Experiments and figures** | `experiments`, `figures` (plan: [`plan-v0.5.md`](plan-v0.5.md)) | an experiment plan and the students' code go in; recorded runs, result tables and figures come out, and every number in the results chapter traces to a recorded run or a cited source |
 | **0.6 Reference check** | the report's references and citations, in `audit` (D58–D62) | a report goes in; a dated report comes out with every reference's link, landing page and record checked, and every cited sentence read against its source, the correct items listed too |
+| **0.7 Existing reports** | `revise`; the template's own text as checklists (D63–D69) | a report written without the kit goes in, with a supervisor's notes; it comes out passing the audit and the link check, with each note answered and a before-and-after table |
 | Later | presentation, defense, macOS, other packs, the MCCE site link | |
 
 ## 15. Open questions
 
 Settled on 2026-12-06: the plugin name (`thesis`, D12), the place of the Python engine (inside the plugin, D13), Word support (tested on one machine first, D14), and the demo thesis (D15).
 
-- How to move a report that is already placed into a new template.
+- How to move a report that is already placed into a new template. Its chapters can be written out as drafts and placed again (D68); this was tried from a report without the template, not yet between two university templates.
 - Whether the workspace's project settings can offer the kit to the second student of a pair (section 8).
 - Whether to support LaTeX templates at all.
 - macOS, later.
