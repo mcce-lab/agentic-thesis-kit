@@ -34,10 +34,19 @@ Checks:
     with its bib key and the bib's text, each citation with its number, sentence,
     group, bullet and table row; the citations are consistent, and reading
     changes nothing
+13. a report written without the kit (built through Word from tests/student_ch1.md and
+    _ch3.md: typed citations, captions and numbers, text in the wrong style, a comment,
+    a tracked change): the survey counts each, the tracked change is settled, the styles
+    are set, and what was typed becomes live; then the audit and the link check pass
+14. edits in a written report: each kind of edit is applied and nothing else changes, an
+    edit that is not found and an open tracked change are refused, the comment is marked
+    as resolved, the comparison lists what changed, a chapter is written out as a draft,
+    and the title page is filled
 """
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 import time
 from pathlib import Path
@@ -514,8 +523,195 @@ def t12_refcheck(proj, visible):
           all(x["status"] == "ok" for x in cons), str([(x["check"], x["status"]) for x in cons]))
 
 
+def student_report(proj, name: str, visible) -> Path:
+    """A report as students write one without the kit, through Word, on a copy: fictional."""
+    import bib as bibmod
+    c = wl.make_test_copy(proj, name)
+    place_draft.place(proj, c, TESTS / "student_ch1.md", 1, visible)
+    place_draft.place(proj, c, TESTS / "student_ch3.md", 3, visible)
+    with wl.edit(proj, c, visible=visible) as (ws, doc):
+        st = proj.styles(doc)
+
+        def para(text):
+            return doc.Paragraphs(wl.find_paragraphs(doc, text, "startswith")[0])
+        p = para("STUDENT PICTURE")
+        r = wl.content_range(p)
+        r.Text = ""
+        pic = doc.InlineShapes.AddPicture(str(TESTS / "selftest_figure.svg"), False, True, r)
+        pic.LockAspectRatio, pic.Width = -1, 250
+        p.Style = st.normal
+        for text in ("Figure 3.1:", "Table 3-1:", "Smart homes", "A home network connects", "The method are"):
+            q = para(text)
+            q.Style = st.normal
+            if text.endswith(":"):
+                q.Format.Alignment = 1
+        r = wl.content_range(para("STUDENT TABLE"))
+        r.Text = ""
+        t = doc.Tables.Add(r, 2, 2)
+        for k, text in enumerate(("Method", "Source", "Autoencoder", "[1]")):
+            t.Cell(k // 2 + 1, k % 2 + 1).Range.Text = text
+        # the reference list, typed over the template's samples
+        _, idx = refs.references_block(proj, doc)
+        for i in reversed(idx[1:]):
+            doc.Paragraphs(i).Range.Delete()
+        doc.Paragraphs(idx[0]).Range.InsertParagraphAfter()
+        for i, key in zip((idx[0], idx[0] + 1), (KEY_A, KEY_B)):
+            wl.content_range(doc.Paragraphs(i)).Text = bibmod.format_entry(proj.bib()[key], proj.citation_style)
+        # what a supervisor leaves in the file
+        r = para("The method are").Range
+        r.Find.Execute(FindText="The method are fast", MatchCase=True)
+        doc.Comments.Add(r, "Grammar.")
+        doc.TrackRevisions = True
+        r = wl.content_range(para("This chapter gives the background."))
+        r.InsertAfter(" It is short.")
+        doc.TrackRevisions = False
+    return c
+
+
+def link_keys(proj, path, visible) -> None:
+    """What `lit.py match` does, without the network: the two entries' keys."""
+    import linker
+    linker.references(proj, path, visible)
+    f = proj.paths["report_references"]
+    data = linker.load_list(f)
+    for e, key in zip(data["entries"], (KEY_A, KEY_B)):
+        e["key"] = key
+    linker.save_list(f, data)
+
+
+def t13_existing_report(proj, visible):
+    import edits
+    import intake
+    import linker
+    c = student_report(proj, "st_student", visible)
+    proj.paths["report_references"].unlink(missing_ok=True)
+    h0 = wl.sha256(c)
+    with wl.WordSession(proj, visible=visible) as ws:
+        s = intake.survey(proj, ws, c)
+    check("existing report: reading it changes nothing", wl.sha256(c) == h0)
+    state = {r["n"]: r["state"] for r in s["chapters"]}
+    check("existing report: chapters 1 and 3 are written, the others not started",
+          state[1] == state[3] == "written" and all(v == "not started" for n, v in state.items() if n not in (1, 3)),
+          str(state))
+    check("existing report: typed captions, citations and numbers are counted",
+          (s["typed_captions"], s["typed_citations"], s["typed_mentions"]) == (2, 4, 4),
+          str((s["typed_captions"], s["typed_citations"], s["typed_mentions"])))
+    check("existing report: the entries, the comment and the tracked change are counted",
+          (s["entries"], s["comments_open"], s["changes"]) == (2, 1, 1),
+          str((s["entries"], s["comments_open"], s["changes"])))
+    out, code = xrefs.run_check(proj, c, visible=visible)
+    check("existing report: the link check names what is typed by hand",
+          code == 1 and "4 citation(s) typed by hand" in out and "2 caption number(s) typed" in out, violations(out))
+    try:
+        linker.tidy(proj, c, visible, False)
+        refused = False
+    except (RuntimeError, ValueError):
+        refused = True
+    check("existing report: nothing is changed while a tracked change is open", refused and wl.sha256(c) == h0)
+    edits.settle(proj, c, visible, "all", None, None, None)
+    linker.tidy(proj, c, visible, False)
+    link_keys(proj, c, visible)
+    linker.link(proj, c, visible, False, False, set(), {"captions", "citations", "numbers"})
+    with wl.WordSession(proj, visible=visible) as ws:
+        doc = ws.open(c, read_only=True)
+        texts = [wl.para_text(p) for p in doc.Paragraphs]
+        fields = sum(1 for f in doc.Fields if "ref_" in f.Code.Text.lower())
+    want = "Smart homes have many devices, and many are not secure [1], [2]. Attacks grow each year."
+    check("existing report: citations are live, numbered by first citation and ascending", want in texts and fields == 5,
+          f"{fields} citation fields; " + next((t for t in texts if t.startswith("Smart homes")), "missing"))
+    out, code = audit.run_audit(proj, c, visible=visible)
+    check("existing report: the audit passes afterwards", code == 0, violations(out))
+    out, code = xrefs.run_check(proj, c, visible=visible)
+    check("existing report: the link check passes afterwards", code == 0, violations(out))
+
+
+def t14_edits(proj, visible):
+    import compare
+    import edits
+    import intake
+    import linker
+    c = student_report(proj, "st_edits", visible)
+    work = proj.paths["cache"]
+    f = work / "edits.yaml"
+    f.write_text("- find: The method are fast\n  with: The method is fast\n", encoding="utf-8")
+    h0 = wl.sha256(c)
+
+    def refused(fn) -> bool:
+        try:
+            return bool(fn())
+        except (RuntimeError, ValueError, KeyError):
+            return True
+    check("edits: refused while a tracked change is open",
+          refused(lambda: edits.revise(proj, c, f, visible, False)) and wl.sha256(c) == h0)
+    edits.settle(proj, c, visible, None, "all", None, None)
+    f.write_text("- find: Attacks grow each year.\n  with: Attacks grow [@meidan2018nbaiot].\n", encoding="utf-8")
+    h1 = wl.sha256(c)
+    check("edits: a new citation is refused while the others are typed numbers",
+          refused(lambda: edits.revise(proj, c, f, visible, False)) and wl.sha256(c) == h1)
+    link_keys(proj, c, visible)
+    linker.link(proj, c, visible, False, False, set(), {"captions", "citations", "numbers"})
+    old = work / "word-tests" / "st_edits_before.docx"
+    old.write_bytes(c.read_bytes())
+    h1 = wl.sha256(c)
+    f.write_text("- find: Words that are nowhere\n  with: Other words\n", encoding="utf-8")
+    check("edits: text that is not found is refused, and nothing is saved",
+          refused(lambda: edits.revise(proj, c, f, visible, False)) and wl.sha256(c) == h1)
+    f.write_text("""- id: C1
+  why: grammar
+  find: The method are fast
+  with: The method is fast
+- in: "1.1"
+  find: Attacks grow each year.
+  with: Attacks grow each year [@meidan2018nbaiot].
+- insert after: This chapter gives the background.
+  text: |
+    A new paragraph refers to Chapter [XREF: 1].
+
+    - a new bullet
+- insert after: This chapter gives the background.
+  text: A second new paragraph.
+- delete: An older remark that nobody needs.
+- done: C1
+""", encoding="utf-8")
+    code = edits.revise(proj, c, f, visible, False, work / "edits-table.md")
+    with wl.WordSession(proj, visible=visible) as ws:
+        doc = ws.open(c, read_only=True)
+        texts = [wl.para_text(p) for p in doc.Paragraphs]
+        resolved = wl.is_resolved(doc.Comments(1))
+    check("edits: a wording, a citation, new paragraphs and a deletion are applied", code == 0
+          and any(t.startswith("The method is fast enough") for t in texts)
+          and any(re.search(r"Attacks grow each year \[\d\]\.$", t) for t in texts)
+          and "A new paragraph refers to Chapter 1." in texts
+          and "a new bullet" in texts and "A second new paragraph." in texts
+          and texts.index("a new bullet") + 1 == texts.index("A second new paragraph.")
+          and "An older remark that nobody needs." not in texts, " / ".join(t for t in texts if "Attacks" in t))
+    check("edits: the answered comment is marked as resolved", resolved)
+    compare.compare(proj, old, c, visible, work / "compare.md", None)
+    text = (work / "compare.md").read_text(encoding="utf-8")
+    table = (work / "edits-table.md").read_text(encoding="utf-8")
+    check("edits: the table shows new text as Word shows it",
+          "A new paragraph refers to Chapter 1. / a new bullet |" in table and "[XREF" not in table, table)
+    check("compare: 2 paragraphs changed, 3 added, 1 removed", "2 paragraph(s) changed, 3 added, 1 removed" in text,
+          text.splitlines()[2])
+    intake.export(proj, c, "3", work / "export", visible)
+    draft = (work / "export" / "ch3.md").read_text(encoding="utf-8")
+    check("export: the chapter as a draft, with its picture, table and headings",
+          "## 3.1 Home Networks" in draft and "[FIGURE 3-1:" in draft and "[TABLE 3-1: caption=Methods used]" in draft
+          and "| Autoencoder |" in draft and "\n- a new bullet" in draft, draft)
+    ids = [x["id"] for x in proj.profile.get("title_page.fields") or []]
+    if ids:
+        intake.title_page(proj, c, {ids[0]: "A Short Title"}, visible, False)
+        with wl.WordSession(proj, visible=visible) as ws:
+            doc = ws.open(c, read_only=True)
+            left = {x["id"]: x for x in intake.title_fields(proj, doc)}
+            found = [x["index"] for x in left.values()]
+        check("title page: a field is filled, and every other placeholder is found",
+              left[ids[0]]["index"] is None and all(found[1:]), str(left))
+
+
 TESTS_IN_ORDER = [t1_guards, t2_replace, t3_update, t4_pdf, t5_audit_clean, t6_audit_broken, t7_cite, t8_sort,
-                  t9_place, t10_comments, t11_every_chapter, t12_refcheck]
+                  t9_place, t10_comments, t11_every_chapter, t12_refcheck,
+                  t13_existing_report, t14_edits]
 
 
 def main() -> int:
