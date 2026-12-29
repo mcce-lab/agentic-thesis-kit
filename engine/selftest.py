@@ -42,6 +42,12 @@ Checks:
     edit that is not found and an open tracked change are refused, the comment is marked
     as resolved, the comparison lists what changed, a chapter is written out as a draft,
     and the title page is filled
+15. a report that comes back from Word for the web (made through desktop Word as the web
+    editor saves one: field codes without their outer spaces, a symbol replaced in a footer
+    that prints nowhere, a sentence typed with "[1]", a citation deleted): the audit does not
+    take the template's own captions for the students', the report is not changed while the copy
+    is out, what was lost and typed is named, a copy whose caption is gone is not taken, and a
+    good one becomes the report with its numbers refreshed
 """
 from __future__ import annotations
 
@@ -757,9 +763,80 @@ def t14_edits(proj, visible):
           " / ".join(marks[max(0, at - 4):at + 1]))
 
 
+def as_the_web_saves(doc) -> None:
+    """What Word for the web does to a file it saves (seen on 2026-12-29), through Word."""
+    for f in doc.Fields:
+        if f.Type in (wl.wdFieldSequence, 10):                     # SEQ, STYLEREF: a caption's number
+            f.Code.Text = f.Code.Text.strip()
+    foot = doc.Sections(1).Footers(3)                              # even pages: switched off in the template
+    if not foot.Exists:
+        foot.Range.InsertAfter("\u25a1")
+
+
+def t15_web(proj, visible):
+    import shutil
+    import webcopy
+    shutil.rmtree(workspace.web_folder(proj), ignore_errors=True)
+    report, work = proj.paths["report"], proj.paths["cache"]
+    draft = wl.make_test_copy(proj, "st_web_report")
+    place_draft.place(proj, draft, TESTS / "selftest_ch1.md", 1, visible)
+    report.write_bytes(draft.read_bytes())
+    kept = []
+
+    def snapshot(src, label, note=None):
+        dest = proj.paths["snapshots"] / f"web_v{len(kept)}_{label}.docx"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(src.read_bytes())
+        kept.append(label)
+        return dest
+
+    webcopy.out(proj, False, False, snapshot)
+    h0 = wl.sha256(report)
+    try:
+        with wl.edit(proj, report, visible=visible):
+            pass
+        refused = False
+    except RuntimeError as e:
+        refused = "web-back" in str(e)
+    check("web: the report is not changed while a copy is out", refused and wl.sha256(report) == h0)
+
+    good = wl.make_test_copy(proj, "st_web_good", webcopy.copy_path(proj))
+    with wl.edit(proj, good, visible=visible) as (_, doc):
+        as_the_web_saves(doc)
+    out, code = audit.run_audit(proj, good, visible=visible)
+    check("web: a file saved by the web editor still passes the audit", code == 0, violations(out))
+    with wl.edit(proj, good, visible=visible) as (_, doc):
+        cites = [f for f in doc.Fields if "ref_" in f.Code.Text.lower()]
+        n_cites = len(cites)
+        p = cites[0].Result.Paragraphs(1)
+        wl.content_range(p).InsertAfter(" This was typed on the web [1].")
+        cites[0].Delete()
+    bad = wl.make_test_copy(proj, "st_web_bad", good)
+    with wl.edit(proj, bad, visible=visible) as (_, doc):
+        doc.Bookmarks.ShowHidden = True
+        name = next(f.Code.Text.split()[1] for f in doc.Fields
+                    if f.Code.Text.split()[:1] == ["REF"] and f.Code.Text.split()[1].startswith("_Ref"))
+        doc.Bookmarks(name).Range.Paragraphs(1).Range.Delete()
+    code = webcopy.back(proj, bad, None, True, False, visible, work / "web-bad.md", snapshot)
+    check("web: a copy whose text refers to something deleted is not taken", code == 1 and wl.sha256(report) == h0
+          and name.lower() in (work / "web-bad.md").read_text(encoding="utf-8"))
+    code = webcopy.back(proj, good, None, True, False, visible, work / "web-good.md", snapshot)
+    text = (work / "web-good.md").read_text(encoding="utf-8")
+    check("web: the deleted citation and the typed one are named", "Citations deleted: " in text
+          and "1 citation(s)" in text and "This was typed on the web [1].** |" in text, text[:900])
+    with wl.WordSession(proj, visible=visible) as ws:
+        doc = ws.open(report, read_only=True)
+        left = sum(1 for f in doc.Fields if "ref_" in f.Code.Text.lower())
+        errors = len(wl.field_errors(doc))
+    check("web: the good copy is the report now, refreshed, and nothing is out", code == 0 and left == n_cites - 1
+          and kept == ["to-web", "from-web"] and not workspace.web_copy(proj) and errors == 0,
+          f"{left} of {n_cites} citations, {kept}, {errors} errors")
+    report.unlink()
+
+
 TESTS_IN_ORDER = [t1_guards, t2_replace, t3_update, t4_pdf, t5_audit_clean, t6_audit_broken, t7_cite, t8_sort,
                   t9_place, t10_comments, t11_every_chapter, t12_refcheck,
-                  t13_existing_report, t14_edits]
+                  t13_existing_report, t14_edits, t15_web]
 
 
 def main() -> int:
