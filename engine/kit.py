@@ -315,11 +315,12 @@ Report template: `{template}` from the kit's `{pack['id']}` pack.
 | `report/thesis.docx` | the report, in the university's Word template |
 | `report/template/` | a read-only copy of the template; never change it |
 | `report/versions/` | read-only snapshots of the report, listed in `report/VERSIONS.md` |
+| `report/web/` | only while a copy of the report is out in Word for the web: the copy, and `out.yaml`, which says when it went out. Until it is back, the kit does not change the report (`/thesis:report`) |
 | `log/CHANGELOG.md` | what changed, and when |
 | `log/meetings/` | one record per exchange with the supervisor (meeting, email, message, comments, what was sent), and the files the supervisor sent back, read-only (`log/meetings/README.md`) |
 | `log/questions.md` | questions for the supervisor: open, asked, answered or dropped |
 | `log/progress/` | one progress summary per week, every item with its evidence |
-| `log/checks/` | the state of a report when it came in (`<date>-intake-<name>.md`), the before-and-after table of each round of edits (`<date>-edits-<name>.md`), what changed between two versions (`<date>-compare-...md`), the reference checks of the report (`<date>-references-<name>.md`: every entry's link and record, every cited sentence) and the verdicts on the cited sentences, kept between checks (`verdicts.yaml`) |
+| `log/checks/` | the state of a report when it came in (`<date>-intake-<name>.md`), the before-and-after table of each round of edits (`<date>-edits-<name>.md`), what changed between two versions (`<date>-compare-...md`), what came back from Word for the web (`<date>-web-back-<name>.md`), the reference checks of the report (`<date>-references-<name>.md`: every entry's link and record, every cited sentence) and the verdicts on the cited sentences, kept between checks (`verdicts.yaml`) |
 | `.cache/` | text from PDFs, test copies, check reports (not versioned) |
 
 ## Rules
@@ -632,6 +633,10 @@ def cmd_status(a) -> int:
             print("  note: it is still the empty template" + (
                 "; take the students' report in with the `revise` skill (word.py intake FILE)"
                 if cfg.get("entry") == "fix" else ""))
+        out = workspace.web_copy(proj)
+        if out:
+            print(f"  note: a copy is out in Word for the web since {out.get('date')} (from {out.get('base')}); the "
+                  "report is not changed here until it is back (word.py web-back FILE)")
         intakes = sorted(paths["checks"].glob("*-intake-*.md")) if paths["checks"].exists() else []
         if intakes:
             print(f"last intake: {intakes[-1].name} (what the report needed when it was read, in order)")

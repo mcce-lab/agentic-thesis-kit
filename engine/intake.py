@@ -59,6 +59,7 @@ def adopt(proj, source: Path, replace: bool, snapshot, keep_only: bool = False) 
     report = proj.paths["report"]
     if source.resolve() == report.resolve():
         raise ValueError("this file is the workspace's report already; look at it with `word.py intake`")
+    wl.refuse_while_out(proj)
     if wl.own_lock_files(source):
         raise RuntimeError(f"{source.name} seems to be open in Word: save and close it first")
     if report.exists():

@@ -28,7 +28,7 @@ import pythoncom
 import win32com.client
 import win32process
 
-from workspace import Project, sha256  # noqa: F401  (sha256 re-exported for callers)
+from workspace import Project, sha256, web_copy  # noqa: F401  (sha256 re-exported for callers)
 
 # --------------------------------------------------------------------------
 # Word constants (no type library needed)
@@ -151,6 +151,15 @@ def protection(doc) -> str:
         final = False
     return "it is marked as final. In Word: File > Info > Protect Document > Mark as Final (again), and save" \
         if final else ""
+
+
+def refuse_while_out(proj: Project) -> None:
+    """The report is not changed here while a copy of it is being edited on the web (D70):
+    nothing could put the two together again."""
+    state = web_copy(proj)
+    if state:
+        raise RuntimeError(f"a copy of the report is out in Word for the web since {state.get('date')}. Bring it back "
+                           "first (`word.py web-back FILE`), or give it up with `word.py web-out --cancel`")
 
 
 def own_lock_files(path: Path) -> list[Path]:
@@ -284,6 +293,8 @@ class WordSession:
             raise FileNotFoundError(path)
         if self.proj.is_protected(path) and not read_only:
             raise PermissionError(f"{path.name} is read-only (the template or a snapshot); open it with read_only=True")
+        if not read_only and path == self.proj.paths["report"].resolve():
+            refuse_while_out(self.proj)
         if not read_only and own_lock_files(path):
             locks = [p.name for p in own_lock_files(path)]
             raise RuntimeError(f"lock file {locks} next to {path.name}: is the document open in Word? Save and close it "

@@ -332,6 +332,22 @@ class Project:
         return False
 
 
+def web_folder(proj: Project) -> Path:
+    """Where a copy for Word for the web is made: `web/`, next to the report (D70)."""
+    return proj.paths["report"].parent / "web"
+
+
+def web_record(proj: Project) -> Path:
+    return web_folder(proj) / "out.yaml"
+
+
+def web_copy(proj: Project) -> dict:
+    """What `word.py web-out` noted about the copy that is out: its date, the snapshot it was
+    made from and that file's SHA-256. {} when none is out."""
+    f = web_record(proj)
+    return _read_yaml(f) if f.exists() else {}
+
+
 def load(root: Path | None = None) -> Project:
     root = find_root(root)
     config = _read_yaml(root / WORKSPACE_FILE)

@@ -28,6 +28,7 @@ The rest of this section is about the Word engine.
 - **Our own Word instance.** Each run starts a new Word process (`DispatchEx`), records its process ID and quits only that process. The student's own Word windows are never touched. Alerts are off in that instance, so no dialog can block it.
 - **No half-saved files.** `edit()` saves only when the whole block succeeds. On any error the document is closed without saving.
 - **Lock files.** A document is not opened for editing while a `~$` lock file sits next to it (it may be open in Word). Close it first.
+- **A copy on the web.** While a copy is out (`web-out`), the workspace's report is not opened for editing. `report/web/out.yaml` records it.
 - **Placed chapters are Word's.** Placing a draft replaces a chapter only while it still holds the template's sample content. After that, changes are made in Word (or deliberately, with `--replace-placed`, on a test copy first).
 
 ## Files
@@ -42,6 +43,7 @@ The rest of this section is about the Word engine.
 | `place_draft.py` | Places a Markdown chapter draft into the report (see its docstring for the markers) |
 | `audit.py` | The read-only audit against the template (below) |
 | `xrefs.py` | The read-only link check (below) |
+| `webcopy.py` | A copy for Word for the web and its way back: what changed, what was lost, what was typed (D70, [`docs/word-for-the-web.md`](../docs/word-for-the-web.md)) |
 | `docmap.py` | A document's text as Word shows it, with every character's position, its fields, the outline, and what was typed by hand where Word should make a field. The files below read through it |
 | `intake.py` | `intake`, `adopt`, `export` and `title-page` |
 | `linker.py` | `references`, `tidy` and `link` |
@@ -73,6 +75,8 @@ py engine/word.py pdf OUT.pdf [PATH] [--pages 3-5 | --chapter N] [--png DIR]
 py engine/word.py text OUT.txt [PATH]                   # the main text, read-only (overlap check)
 py engine/word.py comments [FILE] [--out FILE]          # comments and tracked changes, read-only
 py engine/word.py snapshot --label ch1 [--note "..."]   # a read-only copy in report/versions/
+py engine/word.py web-out [--again | --cancel]          # a copy to edit in Word for the web; the report waits
+py engine/word.py web-back FILE [--base OLD] [--take [--replace]] [--out FILE]   # what came back; make it the report
 py engine/selftest.py --pack PACK [--template ID] [--hidden] [--only 1,9]
 ```
 

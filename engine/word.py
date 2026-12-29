@@ -20,6 +20,8 @@ or pass --workspace PATH. PATH arguments default to the workspace's report.
     py engine/word.py text OUT.txt [PATH]                   # main text, read-only (overlap check)
     py engine/word.py comments [FILE] [--out FILE]          # comments and tracked changes, read-only
     py engine/word.py snapshot --label ch1                  # dated read-only copy of the report
+    py engine/word.py web-out [--again | --cancel]          # a copy to edit in Word for the web (webcopy.py)
+    py engine/word.py web-back FILE [--take]                # what came back from there; make it the report
 
 A report the students already have (the `revise` skill; intake.py, linker.py, edits.py, compare.py):
 
@@ -243,6 +245,17 @@ def cmd_compare(proj, a) -> int:
                            arg_path(proj, a.marked) if a.marked else None)
 
 
+def cmd_web_out(proj, a) -> int:
+    import webcopy
+    return webcopy.out(proj, a.again, a.cancel, lambda *x: make_snapshot(proj, *x))
+
+
+def cmd_web_back(proj, a) -> int:
+    import webcopy
+    return webcopy.back(proj, arg_path(proj, a.file), arg_path(proj, a.base) if a.base else None, a.take, a.replace,
+                        not a.hidden, arg_path(proj, a.out) if a.out else None, lambda *x: make_snapshot(proj, *x))
+
+
 def cmd_references(proj, a) -> int:
     import linker
     return linker.references(proj, doc_path(proj, a), not a.hidden)
@@ -356,6 +369,11 @@ def cmd_snapshot(proj, a) -> int:
 
 
 def take_snapshot(proj, src: Path, label: str, note: str | None = None) -> int:
+    make_snapshot(proj, src, label, note)
+    return 0
+
+
+def make_snapshot(proj, src: Path, label: str, note: str | None = None) -> Path:
     """A read-only copy of a report in the snapshots folder, named thesis_vNN_<label>.docx,
     with its hash recorded in the versions log."""
     if wl.own_lock_files(src):
@@ -383,7 +401,7 @@ def take_snapshot(proj, src: Path, label: str, note: str | None = None) -> int:
         f.write(f"| v{n:02d} | {dt.date.today().isoformat()} | `{rel.as_posix()}` | `{digest[:16]}…` | "
                 f"{note or label} |\n")
     print(f"snapshot v{n:02d}: {dest} (read-only, sha256 {digest[:12]}...), recorded in {log.name}")
-    return 0
+    return dest
 
 
 def main() -> int:
@@ -476,6 +494,19 @@ def main() -> int:
     s.add_argument("--out", help="where to write the list (default: log/checks/)")
     s.add_argument("--marked", metavar="FILE.docx", help="also a copy with the differences as tracked changes")
     s.set_defaults(fn=cmd_compare)
+
+    s = sub.add_parser("web-out", help="a copy of the report to edit in Word for the web (see webcopy.py)")
+    s.add_argument("--again", action="store_true", help="a new copy, although one is out and was never edited")
+    s.add_argument("--cancel", action="store_true", help="no copy is to come back; the report can be changed again")
+    s.set_defaults(fn=cmd_web_out)
+
+    s = sub.add_parser("web-back", help="what a copy edited in Word for the web changed and lost; take it in")
+    s.add_argument("file", help="the copy downloaded from Word for the web")
+    s.add_argument("--base", metavar="FILE", help="the version it was made from (default: what web-out noted)")
+    s.add_argument("--take", action="store_true", help="make it the workspace's report (snapshot first)")
+    s.add_argument("--replace", action="store_true", help="also when the report here changed since (snapshot first)")
+    s.add_argument("--out", help="where to write what was found (default: log/checks/)")
+    s.set_defaults(fn=cmd_web_back)
 
     s = sub.add_parser("references", help="list the report's own reference entries, for lit.py match (read-only)")
     s.add_argument("path", nargs="?")
