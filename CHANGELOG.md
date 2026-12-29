@@ -4,6 +4,27 @@ All notable changes to this project are listed here, newest first. The format fo
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-29
+
+The report can be edited in the free Word for the web, on any computer, and brought back without losing what Word made. Building and checking it still needs one Windows computer with desktop Word.
+
+### Added
+
+- `word.py web-out` (2026-12-29, D70): takes a snapshot and makes a copy of the report, `report/web/<name>-web.docx`, for the students to edit in Word for the web. While it is out, every command that would change the report is refused, and `kit.py status` says so. `--cancel` gives the copy up, `--again` makes a new one.
+- `word.py web-back FILE` (2026-12-29, D70): reads the file that came back and says, without changing anything, what the text says now, which citations, cross-references, caption numbers, pictures, tables and equations are gone, how many citations and numbers were typed, and what to do next. A copy is not taken when the text refers to something deleted, when the number of sections changed, or when the contents or a list is gone. `--take` keeps the file as a snapshot, makes it the report and refreshes every number and list in desktop Word; it refuses when the report changed here too, unless `--replace` is given.
+- [`docs/word-for-the-web.md`](docs/word-for-the-web.md) (2026-12-29): what works on the web, every limit found, and what was not tested. It comes from a test on 2026-12-29: the demo report was edited in Word for the web with a free account, brought back, and passed the audit and the link check after the steps the kit prints.
+- The `report` skill's section on editing in Word for the web, and the notes on it in `start`, `doctor`, `revise` and `status`.
+- Unit tests (`test_webcopy.py`), and self-test group 15: a report saved the way the web editor saves one passes the audit, a copy with a deleted caption is refused, and a good one becomes the report.
+
+### Fixed
+
+- The audit (2026-12-29, D71) no longer takes the template's own captions for the students' text after Word for the web saved the file, and no longer reports a changed symbol in a footer that is switched off in the template and in the report.
+- The before-and-after table of `word.py compare` (2026-12-29) keeps the space before words that were added.
+
+### Changed
+
+- The plugin's version is 0.8.0 (2026-12-29).
+
 ## [0.7.1] - 2026-12-23
 
 ### Fixed
