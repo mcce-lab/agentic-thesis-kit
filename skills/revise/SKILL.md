@@ -16,6 +16,8 @@ The kit's folder is `${CLAUDE_PLUGIN_ROOT}`. This skill uses `py "${CLAUDE_PLUGI
 5. **No invented sources or numbers.** A new citation is a key in the bib, added with `LIT add` from its record. A new number has its source or its run.
 6. **Edit what the note asks for.** Do not rewrite sentences nobody questioned; list other problems you see separately.
 
+A report that the kit sent out to Word for the web (`WORD web-out`) comes back with `WORD web-back`, in the `report` skill, not with `adopt`. A report that the students wrote in Word for the web without the kit is taken in here like any other.
+
 ## 1. Take the report in
 
 First read the rules: `py "${CLAUDE_PLUGIN_ROOT}/engine/supervisor.py" rules --for report`, and the same with `--for write`.

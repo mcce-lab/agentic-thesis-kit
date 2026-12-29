@@ -1,6 +1,6 @@
 ---
 name: report
-description: Build and check the thesis report in the university's Word template, in a workspace made by agentic-thesis-kit (Windows with desktop Word). Use to place a chapter draft into the report, audit the report against the template, check every cross-reference and citation, add a citation, rebuild the reference list, export PDF pages to look at, or save a snapshot. Works only through Word itself; never edits a .docx file directly and never changes the template.
+description: Build and check the thesis report in the university's Word template, in a workspace made by agentic-thesis-kit (Windows with desktop Word). Use to place a chapter draft into the report, audit the report against the template, check every cross-reference and citation, add a citation, rebuild the reference list, export PDF pages to look at, save a snapshot, or let the students edit the report in Word for the web and bring it back ("can we write in Word online", "my partner has a Mac", "I edited it in the browser"). Works only through Word itself; never edits a .docx file directly and never changes the template.
 ---
 
 # The report in Word
@@ -29,6 +29,23 @@ Before anything: run `py "${CLAUDE_PLUGIN_ROOT}/engine/supervisor.py" rules --fo
 8. **Overlap check** on the placed text: `WORD text .cache/thesis.txt`, then the `write` skill's overlap check on `.cache/thesis.txt`.
 9. **Snapshot**, once the students are happy: `WORD snapshot --label chN --note "Chapter N placed"`. It saves a read-only copy in `report/versions/` and records its hash in `report/VERSIONS.md`. Before a snapshot goes to the supervisor, check its references and citations: the `audit` skill's check 6 (`py "${CLAUDE_PLUGIN_ROOT}/engine/refcheck.py" run report/versions/FILE.docx --hidden`), which opens every link and reads every cited sentence against its source.
 10. **Log it:** a dated line in the draft's `## Changes` ("placed in the report") and in `log/CHANGELOG.md`.
+
+## Edit in Word for the web, and bring it back
+
+The free Word in the browser edits text, comments and tracked changes on any computer. It cannot make or update a caption, a citation or a cross-reference, so it never replaces this engine. `${CLAUDE_PLUGIN_ROOT}/docs/word-for-the-web.md` has every limit; tell the students the ones that touch what they plan to do. The students upload and download the file themselves; never do it for them.
+
+**Out**
+1. `WORD check`, so that the copy starts from a sound report. Then `WORD web-out`. It takes a snapshot, makes `report/web/<name>-web.docx` and prints its path. Until the copy is back, every command that changes the report is refused.
+2. Tell the students: upload that file to OneDrive and open it in Word for the web; choose styles from the list and never create one; type a citation as the number of an entry already in the list (`[2]`) and a mention as "Figure 1-1"; do not delete a caption, a heading or a reference entry that the text still mentions; leave section breaks and margins alone; leave new captions for Windows. To finish, download the file from OneDrive.
+
+**Back**
+1. `WORD web-back "FILE"`: read-only, a few minutes on a full report. It writes to `log/checks/` what the text says now, what was lost and the steps to take, in order. Exit code 1 means that something must be put right on the web first.
+2. Show the students the changes and go through "Lost on the way" with them. A deleted citation is a question: is the sentence gone too, or does it now stand without its source?
+3. After they agree: `WORD web-back "FILE" --take`. It keeps the file as a snapshot, makes it the report and refreshes every number and list in desktop Word. If the report was changed here too, it refuses: compare the two (`WORD compare`), write this side's changes down as `revise` edits, and use `--replace` only after the students agree.
+4. Follow the steps it prints: `WORD comments` and `WORD settle` (the `revise` skill, section 2), then `WORD update` if there were tracked changes, `WORD link --dry-run` and `WORD link` (the `revise` skill, section 4), `WORD check`, the pages as PNGs, `WORD snapshot`. Before `link`, check with the students that each typed `[n]` means the source the dry run names.
+5. Log it in `log/CHANGELOG.md`.
+
+If the copy was never edited: `WORD web-out --cancel`. If a file was edited online without `web-out`: `WORD web-back "FILE" --base SNAPSHOT`, with the version it was made from.
 
 ## Other commands
 

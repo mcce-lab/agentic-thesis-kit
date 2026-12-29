@@ -26,7 +26,7 @@ Each line is `[ok]` or `[!!]`. The last line is `DOCTOR: OK` or the number of pr
 | bibtexparser is version 1 | The kit needs version 2. Ask, then `py -m pip install --user --upgrade "bibtexparser>=2"`. |
 | Python is older than 3.11, or `py` is not found | Ask the student to install Python 3.11 or later from python.org (with the `py` launcher), then run the check again. |
 | "user site-packages visible" fails | A command was run with `py -I`. Run the kit with plain `py`. |
-| Word is not found | Placing text in the report needs desktop Microsoft Word on Windows (Microsoft 365 or Office 2016 or later). Sources and drafts work without it. |
+| Word is not found | Placing text in the report needs desktop Microsoft Word on Windows (Microsoft 365 or Office 2016 or later). Word for the web does not count: it can edit a report between two runs of the kit (the `report` skill), not build one. Sources and drafts work without Word. |
 | Word does not start through COM | Ask the student to open Word once by hand (to finish any first-run or licence prompt), close it, then run `doctor --word` again. |
 | Not Windows | Only the report module needs Windows. Say so, and go on with the other work. |
 | Git is missing | Recommend Git for Windows for version control of the workspace. Not required. |

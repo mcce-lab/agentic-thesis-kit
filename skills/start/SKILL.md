@@ -29,7 +29,7 @@ Run `py "${CLAUDE_PLUGIN_ROOT}/engine/kit.py" doctor`.
 
 - Every line `[ok]`: go on.
 - Missing Python packages: show the list and ask the student whether to install them for their user account. Only after a clear yes, run `py "${CLAUDE_PLUGIN_ROOT}/engine/kit.py" doctor --install`, then run `doctor` again.
-- No Word or not Windows: say that writing and sources work anywhere, but placing text in the Word report needs Windows with desktop Word. Go on if the student agrees.
+- No Word or not Windows: say that writing and sources work anywhere, but placing text in the Word report needs Windows with desktop Word. Once a report exists, it can be edited on any computer in the free Word for the web and brought back (the `report` skill), so one Windows computer in the group is enough. Go on if the student agrees.
 - Anything else: explain it in one sentence and follow the `doctor` skill.
 
 ## 4. Create the workspace
