@@ -59,7 +59,13 @@ def key_text(p) -> str:
     fields does not make a template paragraph look edited."""
     r = p.Range.Duplicate
     r.TextRetrievalMode.IncludeFieldCodes = True
-    return r.Text.rstrip("\r\x07")
+    return same_codes(r.Text.rstrip("\r\x07"))
+
+
+def same_codes(text: str) -> str:
+    """Text with field codes, each code without the spaces around it: Word for the web saves
+    `{ SEQ Figure }` as `{SEQ Figure}` (D71), and the field is the same."""
+    return re.sub(r"(\x13) +| +([\x14\x15])", r"\1\2", text) if "\x13" in text else text
 
 
 def collect_paragraphs(doc) -> list[dict]:
@@ -393,6 +399,15 @@ def header_footer_signature(sec) -> dict:
     return sig
 
 
+def shown_part(a, b) -> tuple:
+    """Two headers or footers as the audit compares them. One that is switched off in both
+    documents prints on no page, so its text does not count: Word for the web rewrites a
+    symbol in it (D71). Switching it on is still a difference."""
+    if isinstance(a, dict) and isinstance(b, dict) and a.get("exists") is False and b.get("exists") is False:
+        return tuple({k: v for k, v in x.items() if k not in ("text", "styles")} for x in (a, b))
+    return a, b
+
+
 def doc_settings(doc) -> dict:
     out = {}
     for name, get in [("CompatibilityMode", lambda: doc.CompatibilityMode),
@@ -571,8 +586,9 @@ def run_audit(proj: Project, target: Path, visible: bool = False) -> tuple[str, 
             for label, fn in (("page setup", page_setup_signature), ("headers/footers", header_footer_signature)):
                 a, b = fn(ref_doc.Sections(k)), fn(cur_doc.Sections(k))
                 for key in sorted(set(a) | set(b)):
-                    if a.get(key) != b.get(key):
-                        rep.add("VIOLATION", f"section {k} {label} {key}: template {a.get(key)!r}, now {b.get(key)!r}")
+                    x, y = shown_part(a.get(key), b.get(key))
+                    if x != y:
+                        rep.add("VIOLATION", f"section {k} {label} {key}: template {x!r}, now {y!r}")
         rep.info(f"{ref_doc.Sections.Count} sections: page setup, margins, headers, footers and page numbering compared")
         a, b = doc_settings(ref_doc), doc_settings(cur_doc)
         for key in sorted(set(a) | set(b)):

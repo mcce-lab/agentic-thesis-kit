@@ -76,8 +76,9 @@ def mark_words(a: str, b: str) -> tuple[str, str]:
             left.append(p)
             right.append(q)
         else:
-            left.append(f"**{p.strip()}** " if p.strip() else p)
-            right.append(f"**{q.strip()}** " if q.strip() else q)
+            for out, s in ((left, p), (right, q)):
+                before = " " if s[:1].isspace() else ""
+                out.append(f"{before}**{s.strip()}** " if s.strip() else s)
     def joined(parts: list[str]) -> str:
         return " ".join("".join(parts).split()).replace("** **", " ")     # neighbours in one bold run
     return joined(left), joined(right)
@@ -125,14 +126,18 @@ def diff(old: list[tuple], new: list[tuple]) -> list[dict]:
     return out
 
 
-def read(proj, ws, path: Path) -> list[Row]:
-    doc = ws.open(path, read_only=True)
+def rows_of(proj, doc, lines: list[docmap.Line]) -> list[Row]:
+    """An open document's paragraphs, without Word's own contents and lists."""
     st = proj.styles(doc)
-    lines = docmap.read_lines(proj, doc)
     outline = docmap.Outline(proj, lines, st)
     words = docmap.mention_labels(proj)
-    out = [Row(outline.where(ln.start), ln.shown, same_numbers(ln), any_numbers(ln, words),
-               live_numbers(ln)) for ln in lines if ln.style not in st.generated and ln.shown]
+    return [Row(outline.where(ln.start), ln.shown, same_numbers(ln), any_numbers(ln, words),
+                live_numbers(ln)) for ln in lines if ln.style not in st.generated and ln.shown]
+
+
+def read(proj, ws, path: Path) -> list[Row]:
+    doc = ws.open(path, read_only=True)
+    out = rows_of(proj, doc, docmap.read_lines(proj, doc))
     ws.close(doc)
     return out
 

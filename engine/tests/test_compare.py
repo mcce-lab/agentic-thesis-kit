@@ -27,6 +27,10 @@ class TestDiff(unittest.TestCase):
         self.assertEqual(compare.mark_words("The method are very slow", "The method is slow"),
                          ("The method **are very** slow", "The method **is** slow"))
 
+    def test_added_words_keep_their_space(self):
+        self.assertEqual(compare.mark_words("It attacks others.", "It attacks others. This is new."),
+                         ("It attacks others.", "It attacks others. **This is new.**"))
+
     def test_a_number_that_word_moved_is_no_change(self):
         a = line("As  shows", fields=[(3, "[3]", "REF ref_a \\n")])
         b = line("As  shows", fields=[(3, "[7]", "REF ref_a \\n")])
