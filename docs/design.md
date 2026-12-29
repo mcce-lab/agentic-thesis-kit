@@ -1,6 +1,6 @@
 # Design
 
-Status: describes the kit as released in v0.7.1 (2026-12-23); first written 2026-12-06. Settled points are logged in [`decisions.md`](decisions.md); section 14 lists what comes after v0.6, and section 15 the open questions.
+Status: describes the kit as released in v0.8.0 (2026-12-29); first written 2026-12-06. Settled points are logged in [`decisions.md`](decisions.md); section 14 lists what comes after v0.6, and section 15 the open questions.
 
 ## 1. Goal
 
@@ -249,7 +249,7 @@ A pack without these blocks gets the kit's defaults (`engine/ideas.py`, `engine/
 
 ## 13. Edge cases to keep in view
 
-- macOS and Linux (later). Research and drafting work anywhere; only the report module needs Windows for now.
+- macOS and Linux (later). Research and drafting do not need Word; the report module needs Windows. The report can be edited on any computer in Word for the web, between two runs of the kit (D70, [`word-for-the-web.md`](word-for-the-web.md)).
 - Word versions, and Word in another display language, where built-in style names are translated (for example, "Heading 1" has another name in French Word). The engine should find built-in styles by Word's built-in style constants, not by their English names.
 - Groups of two and single students.
 - Citation styles other than IEEE (through CSL style files).
@@ -273,6 +273,7 @@ A pack without these blocks gets the kit's defaults (`engine/ideas.py`, `engine/
 | **0.5 Experiments and figures** | `experiments`, `figures` (plan: [`plan-v0.5.md`](plan-v0.5.md)) | an experiment plan and the students' code go in; recorded runs, result tables and figures come out, and every number in the results chapter traces to a recorded run or a cited source |
 | **0.6 Reference check** | the report's references and citations, in `audit` (D58–D62) | a report goes in; a dated report comes out with every reference's link, landing page and record checked, and every cited sentence read against its source, the correct items listed too |
 | **0.7 Existing reports** | `revise`; the template's own text as checklists (D63–D69) | a report written without the kit goes in, with a supervisor's notes; it comes out passing the audit and the link check, with each note answered and a before-and-after table |
+| **0.8 Word for the web** | `web-out` and `web-back` in the `report` skill (D70–D72) | a report goes out, is edited in the browser and comes back; the kit names what changed and what was lost, and the report passes the audit and the link check again |
 | Later | presentation, defense, macOS, other packs, the MCCE site link | |
 
 ## 15. Open questions

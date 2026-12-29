@@ -28,7 +28,7 @@ The CCE 2025–2026 Word template is included in the LIU pack, unchanged, with a
 
 ## D6. Windows first (2026-12-06)
 
-The report module drives desktop Microsoft Word on Windows. macOS is discussed later.
+The report module drives desktop Microsoft Word on Windows. macOS is discussed later. (Since 2026-12-29 the report can be edited in Word for the web, on any computer: D70.)
 
 ## D7. The kit and the student's thesis stay apart (2026-12-06)
 
@@ -431,3 +431,21 @@ Reason: the claims and overlap checks read Markdown, and students with a finishe
 What the template asks of each chapter is kept in its profile as short points (`asks:`), which `kit.py checklist` prints and the skills go through with the students. The title page's placeholders are in the profile too, for `word.py title-page`. The kit answers no point by itself.
 
 Reason: the guide explains the rules, but a list of points shows which are missing. Whether a point is met is a judgement about the content.
+
+## D70. Word for the web is a place to edit, not an engine (2026-12-29)
+
+`word.py web-out` makes a copy of the report to edit in Word for the web, and `word.py web-back` reads what came back, says what changed, what was lost and what was typed, and takes it in. While a copy is out, the kit does not change the report. A copy is not taken when a text refers to something deleted, when the number of sections changed, or when the contents or a list is gone. The students upload and download the file themselves (D43). What works, what does not and what was not tested is in [`word-for-the-web.md`](word-for-the-web.md).
+
+Reason: it is free and runs on any computer, and in a test on the demo report it kept every field, bookmark, style and section. But no command was found in it to make or update a caption, a citation or a cross-reference, and its programming interface treats fields as mainly read-only. So it serves for writing between two runs of the kit. Merging two versions of a Word file is not safe, so only one of them moves at a time.
+
+## D71. A file saved by Word for the web is read as the same file (2026-12-29)
+
+The audit compares field codes without the spaces around them, and does not compare the text of a header or footer that is switched off both in the template and in the report. Switching one on is still a violation.
+
+Reason: Word for the web saves field codes without their outer spaces, and replaced a symbol in a footer that the template never prints. Without this the audit took the template's own sample captions for the students' text and reported violations that nobody had made.
+
+## D72. No second engine that writes the file itself (2026-12-29)
+
+The kit does not get a way to build the report without Word, for macOS, Linux or the web. D10 stands.
+
+Reason: such an engine would have to do again what Word does for every style, number and list, would be tested against one template at a time, and could not know the page numbers that the contents and the lists print.

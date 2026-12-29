@@ -26,7 +26,7 @@ An open-source kit of agent skills, packaged as a Claude Code plugin, for studen
 
 Every step ends with a check. A citation points to a source the kit found and verified, a number in a draft matches its source or the experiment run that produced it, and the report is audited against the template, and its references and citations against their sources, before it is handed in. The choices and the judgement stay with the students.
 
-The current release is **0.7.1**. It runs on Windows with desktop Microsoft Word and ships with a pack for the M.S. in Computer and Communication Engineering (MCCE) at Lebanese International University. A complete [demo thesis](examples/demo-thesis/) shows every skill's output, and the [kit's page on the MCCE site](https://mcce.khaledsaeed.tech/thesis/kit) walks through the stages, the setup and the common questions.
+The current release is **0.8.0**. It runs on Windows with desktop Microsoft Word, lets the report be edited in the free Word for the web in between, and ships with a pack for the M.S. in Computer and Communication Engineering (MCCE) at Lebanese International University. A complete [demo thesis](examples/demo-thesis/) shows every skill's output, and the [kit's page on the MCCE site](https://mcce.khaledsaeed.tech/thesis/kit) walks through the stages, the setup and the common questions.
 
 ## What it does
 
@@ -42,7 +42,7 @@ A student can start at any point: with nothing yet, with an idea, with a reading
 | `write` | an outline and the notes | chapter drafts that are sourced, verified, edited for reading and checked for copied wording |
 | `experiments` | the research questions, the data and the students' code | a plan written before the runs, a register of datasets with their licences and hashes, every run recorded (failed ones too), results tables made from the runs, and a check that every result in the text matches its run |
 | `figures` | the recorded runs, a design, the students' own drawings | plots made by scripts in the template's font and size, diagrams scripted or drawn, each with a record of what it was made from, and a check for stale, blurry, uncredited or unused figures |
-| `report` | finished drafts | the report in the university's Word template: styles, captions, cross-references and the reference list done by Word, then audited, with PDF pages to look at and dated snapshots |
+| `report` | finished drafts | the report in the university's Word template: styles, captions, cross-references and the reference list done by Word, then audited, with PDF pages to look at and dated snapshots; a copy to edit in Word for the web, and a check of what came back |
 | `revise` | a Word report written without the kit, or the supervisor's notes on a chapter already in the report | the state the report is in and what to do in which order; the template's styles; typed citations, captions and numbers turned into ones Word keeps up to date; the agreed edits applied in place, with a before-and-after table for the supervisor. The original file is never changed |
 | `supervisor` | meetings, emails, messages, a report returned with comments | one record per exchange, the open questions and actions, and feedback turned into rules the other skills follow; before a meeting, what to send and a draft message for the students to send |
 | `progress` | what the workspace logged | the week's progress summary, every item with its evidence, which doubles as the next meeting's agenda |
@@ -83,6 +83,10 @@ The skills follow the open [Agent Skills](https://agentskills.io) format, so oth
 
 Make an empty folder, type `/thesis:start` and choose "I have a report to fix". Then `/thesis:revise` asks for the Word file and the supervisor's notes in whatever form you have them (comments in the file, an email, a photo). Close the report in Word while the kit works on it. The kit works on a copy, shows every change before it makes it, and keeps the file you brought as a read-only snapshot.
 
+### Writing in Word for the web
+
+The free Word in the browser can edit the report from any computer. It does not replace desktop Word, because it cannot make or update captions, citations and cross-references. Ask the kit to "prepare the report for Word online", upload the copy it makes to OneDrive, and write. When you bring the file back, the kit says what changed and which citations were lost, makes the typed ones live and checks the report. You still need one Windows computer with desktop Word, before and after. [Word for the web](docs/word-for-the-web.md) lists what works, every limit and what was not tested.
+
 ## Demo thesis
 
 [`examples/demo-thesis/`](examples/demo-thesis/) is a fictional thesis on intrusion detection for home IoT networks, run through every skill: topic candidates and the proposal, seven real sources checked against their records with notes and a gap list, Chapter 1 in the draft format, the supervisor's records and rules, a weekly progress summary, a pilot experiment on synthetic data with its recorded runs, results table and figures, and the reference check of a report with Chapter 1 placed. Every check the kit offers passes on it.
@@ -91,7 +95,7 @@ Make an empty folder, type `/thesis:start` and choose "I have a report to fix". 
 
 - **The kit and the thesis stay apart.** The kit is installed once and updated. The thesis lives in the students' own private workspace, which the kit creates and never overwrites when it updates.
 - **University rules live in packs.** Everything that belongs to one university or program (its Word template, chapters, deliverables, grading and course rules) sits in one folder under [`packs/`](packs/). A new template or another university means a new pack, not a change to the kit.
-- **Word does the formatting.** The report engine drives desktop Word through its own object model, so every style, caption, field and reference is Word's. It never edits a `.docx` file's internals and never changes the template. A self-test runs every operation on a copy of each pack's template.
+- **Word does the formatting.** The report engine drives desktop Word through its own object model, so every style, caption, field and reference is Word's. It never edits a `.docx` file's internals and never changes the template. Word for the web is a place to edit in between, not a second engine. A self-test runs every operation on a copy of each pack's template.
 - **Claude Code first, other agents welcome.** The skills are plain Agent Skills; a hook adds safety in Claude Code by keeping the template, the snapshots, the files the supervisor returned and the recorded runs read-only.
 
 The design is in [`docs/design.md`](docs/design.md), every settled decision with its reason is in [`docs/decisions.md`](docs/decisions.md), and every change is in the [changelog](CHANGELOG.md).

@@ -28,7 +28,7 @@ agentic-thesis-kit aims to be usable by every student, and to help them produce 
 - The kit does not run Word's own Accessibility Checker. Run it before handing the report in (Review, Check Accessibility), and fix what it reports in Word.
 - Tables have no alternative text of their own; their caption describes them.
 - The language of the report is the template's. The kit writes in English and does not mark passages in other languages.
-- The report module needs desktop Word on Windows. macOS, Linux and Word for the web are not supported.
+- The report module needs desktop Word on Windows. The report can be edited in Word for the web, on any computer, and brought back ([docs/word-for-the-web.md](docs/word-for-the-web.md)); building and checking it cannot be done there, nor on macOS or Linux.
 - A university's template may itself have accessibility problems (contrast, fixed layouts). The kit never changes the template; raise such problems with the program.
 
 ## Report a barrier
