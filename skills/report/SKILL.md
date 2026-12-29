@@ -36,7 +36,7 @@ The free Word in the browser edits text, comments and tracked changes on any com
 
 **Out**
 1. `WORD check`, so that the copy starts from a sound report. Then `WORD web-out`. It takes a snapshot, makes `report/web/<name>-web.docx` and prints its path. Until the copy is back, every command that changes the report is refused.
-2. Tell the students: upload that file to OneDrive and open it in Word for the web; choose styles from the list and never create one; type a citation as the number of an entry already in the list (`[2]`) and a mention as "Figure 1-1"; do not delete a caption, a heading or a reference entry that the text still mentions; leave section breaks and margins alone; leave new captions for Windows. To finish, download the file from OneDrive.
+2. Tell the students: upload that file to OneDrive and open it in Word for the web; choose styles from the list and never create one; type a citation as the number of an entry already in the list (`[2]`) and a mention as "Figure 1-1"; do not delete a caption, a heading or a reference entry that the text still mentions; leave section breaks and margins alone; leave new captions for Windows. To finish, download the file from the OneDrive file list. Say too that two people typing at the same moment was not tested: safer in different chapters, or one after the other.
 
 **Back**
 1. `WORD web-back "FILE"`: read-only, a few minutes on a full report. It writes to `log/checks/` what the text says now, what was lost and the steps to take, in order. Exit code 1 means that something must be put right on the web first.

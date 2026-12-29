@@ -7,8 +7,8 @@ In short: **write on the web, build on Windows.** The decision and its reasons a
 ## How it works
 
 1. **Out.** On the Windows computer, `word.py web-out` takes a snapshot of the report and makes a copy, `report/web/thesis-web.docx`. From then on the kit refuses to change the report, so that the two never part ways.
-2. **Edit.** The students upload the copy to OneDrive, open it in Word for the web and write. Two people can work in it at once.
-3. **Back.** They download it and run `word.py web-back FILE`. It changes nothing. It says what the text says now, which citations, cross-references, captions, pictures, tables and equations are gone, what was typed that Word should make, and what to do next.
+2. **Edit.** The students upload the copy to OneDrive, open it in Word for the web and write. Word for the web lets two people work in one file, but the kit has not been tested with that: it is safer to take different chapters, or turns.
+3. **Back.** They download it from the OneDrive file list and run `word.py web-back FILE`. It changes nothing. It says what the text says now, which citations, cross-references, captions, pictures, tables and equations are gone, what was typed that Word should make, and what to do next.
 4. **Take it in.** `word.py web-back FILE --take` makes it the report: a snapshot of the file as it came, then desktop Word refreshes every number, reference and list. After that come `word.py settle` (tracked changes), `word.py link` (typed citations and numbers become live) and `word.py check`.
 
 The kit never uploads or downloads the file. The students do, in their own account.

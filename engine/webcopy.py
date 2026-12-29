@@ -66,8 +66,8 @@ def out(proj, again: bool, cancel: bool, snapshot) -> int:
     record = {"date": dt.date.today().isoformat(), "base": base.name, "sha256": wl.sha256(base), "copy": dest.name}
     workspace.web_record(proj).write_text(yaml.safe_dump(record, sort_keys=False), encoding="utf-8", newline="\n")
     print(f"copy for Word for the web: {dest}")
-    print("next: upload it to OneDrive, open it in Word for the web and edit. Then File > Create a Copy > "
-          "Download a copy, and `word.py web-back FILE`. The report here waits until then")
+    print("next: upload it to OneDrive, open it in Word for the web and edit. Then download it from the OneDrive "
+          "file list, and `word.py web-back FILE`. The report here waits until then")
     return 0
 
 
